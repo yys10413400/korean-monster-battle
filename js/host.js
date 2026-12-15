@@ -188,14 +188,14 @@ function lobby() {
 }
 // 게임 방법: 시작하기 전에 큰 화면에 띄워 놓고 같이 봐요
 function howTo() {
-  const answer = { 1: '폰에서 둘 중 바른 말을 골라요.', 2: '폰에서 이상한 곳을 누르고, 바른 말을 골라요.', 3: '폰에서 이상한 곳을 누르고, 바른 말을 직접 써요.' }[level];
+  const answer = { 1: '내 화면에서 둘 중 바른 말을 골라요.', 2: '내 화면에서 이상한 곳을 누르고, 바른 말을 골라요.', 3: '내 화면에서 이상한 곳을 누르고, 바른 말을 직접 써요.' }[level];
   const pic = f => `<img src="img/${f}.webp" alt="">`;
   const steps = [
-    [[0, 1, 2, 3].map(i => pencil(i)).join(''), '들어와요', '폰으로 QR을 찍어요. 내 연필 색이 정해져요.'],
+    [[0, 1, 2, 3].map(i => pencil(i)).join(''), '들어와요', '카메라로 QR을 찍어요. 내 연필 색이 정해져요.'],
     [pic('smug'), '고쳐요', answer + ' 빠르기는 상관없어요.'],
     [pic('hit'), '공격해요', '맞히면 연필을 위로 밀어 장전해요. 많이 맞힐수록 세게 때려요.'],
     [pic('panic'), '필살기', `선생님에게 틀린 말을 쏴요. ${FIX_SEC}초 안에 못 고치면 몬스터가 크게 맞아요.`],
-    [pic('hammer'), '뿅망치', `${TAP_SEC}초 동안 폰을 마구 눌러 망치를 키워요. 다 키우면 이겨요.`]];
+    [pic('hammer'), '뿅망치', `${TAP_SEC}초 동안 화면을 마구 눌러 망치를 키워요. 다 키우면 이겨요.`]];
   dlg.className = 'howto';
   dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
     <ul class="tip"><li>선생님은 화면의 빨간 단추나 Enter 키로 다음 장면으로 넘어가요. 시간이 모자라면 '15초 더'를 눌러요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
@@ -289,7 +289,7 @@ function shot() {
   bar(`필살기 ${G.shot}번째 / 모두 ${SHOTS}번`);
   const end = clock(PICK_SEC, () => { if (G?.phase === 'pick') fix(); });
   setAll({ v: 'pick', n: stepNo, end, cands: G.cands, full: level === 2 ? byId(G.cands[0].id).full : '' });
-  page('ask', { lead: '폰에서 골라요', text: level === 2 ? '어떻게 망가뜨릴까요?' : '어떤 틀린 말을 쏠까요?', why: '<p class="hint">선생님이 못 고칠 것 같은 걸로 골라요.</p>', btn: '쏘기', fn: fix });
+  page('ask', { lead: '내 화면에서 골라요', text: level === 2 ? '어떻게 망가뜨릴까요?' : '어떤 틀린 말을 쏠까요?', why: '<p class="hint">선생님이 못 고칠 것 같은 걸로 골라요.</p>', btn: '쏘기', fn: fix });
 }
 function fix() {
   next = null;
@@ -304,7 +304,7 @@ function fix() {
 function judge() {
   next = null; stepNo++; G.phase = 'judge'; G.open = true; clock(0); Sound.hush();
   setAll({ v: 'judge', n: stepNo, full: G.q.full, also: G.q.also || [] });
-  reveal(G.q, G.c.w, { lead: '선생님이 맞게 고쳤나요? 폰에서 골라요', btn: '결과 보기', fn: hit });
+  reveal(G.q, G.c.w, { lead: '선생님이 맞게 고쳤나요? 내 화면에서 골라요', btn: '결과 보기', fn: hit });
 }
 function hit() {
   const yes = players.filter(p => p.ans === 1).length, no = players.filter(p => p.ans === 0).length;
@@ -316,10 +316,10 @@ function hit() {
     lead: `${miss ? '선생님이 못 고쳤어요!' : '선생님이 막았어요.'} ${k ? `글자 ${k}개가 떨어졌어요` : '이제 뿅망치 차례예요'}`, btn: last ? '뿅망치 꺼내기' : '다음 필살기', fn: last ? hammer : shot }));
 }
 
-/* ---------- 뿅망치: 다 같이 폰을 두드려 키워요 ---------- */
+/* ---------- 뿅망치: 다 같이 화면을 두드려 키워요 ---------- */
 function hammer() {
-  stepNo++; G.phase = 'ready'; G.open = false; clock(0); bar('다 같이 뿅망치'); setAll({ v: 'wait', msg: '준비! 곧 폰을 마구 눌러요' });
-  page('tap', { big: false, text: '폰을 마구 눌러 뿅망치를 키워요', btn: '시작', fn: tapping });
+  stepNo++; G.phase = 'ready'; G.open = false; clock(0); bar('다 같이 뿅망치'); setAll({ v: 'wait', msg: '준비! 곧 화면을 마구 눌러요' });
+  page('tap', { big: false, text: '화면을 마구 눌러 뿅망치를 키워요', btn: '시작', fn: tapping });
   Monster.hammer(); say('하, 하나도 안 무섭거든?');
 }
 function tapping() {
@@ -327,7 +327,7 @@ function tapping() {
   G.t0 = Date.now(); const end = clock(TAP_SEC, slam); setAll({ v: 'tap', n: stepNo, end });
   page('tap', { big: false, text: '눌러요! 더 빨리!', html: '눌러요! 더 빨리!<span class="gauge" role="img" aria-label="뿅망치 크기"><i></i></span>', btn: '내려치기', fn: slam });
 }
-function onTap(p, m) { // 폰은 지금까지 누른 횟수를 보내요. 새로고침해서 0부터 다시 세도 이어서 더해요
+function onTap(p, m) { // 학생 기기는 지금까지 누른 횟수를 보내요. 새로고침해서 0부터 다시 세도 이어서 더해요
   if (G?.phase !== 'tap' || m.n !== stepNo || !Number.isFinite(m.c) || m.c < 0) return;
   if (m.c < p.tapNow) p.tapOld += p.tapNow;
   p.tapNow = m.c; const c = Math.min(p.tapOld + m.c, (Date.now() - G.t0) / 1000 * 14 + 4); if (!(c > (p.taps || 0))) return;

@@ -102,7 +102,7 @@ dialog .go { padding: .7em 1.4em; }
 .howto > div { padding: 3cqw 3.4cqw; } .howto h2 { font: 400 4.6cqw/1.1 var(--logo); }
 .howto ol { list-style: none; padding: 0; margin: 2cqw 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.8cqw; }
 .howto .pic { height: 13cqw; display: flex; align-items: flex-end; justify-content: center; gap: .9cqw; overflow: hidden; border-bottom: .4cqw solid var(--ink); }
-.howto .pic img:not(.pencil) { width: 100%; height: 100%; object-fit: cover; } .howto .pencil { width: 1.5cqw; height: 12cqw; object-fit: cover; object-position: top; }
+.howto .pic img:not(.pencil) { width: 100%; height: 100%; object-fit: cover; } .howto .pic img[src*=hammer] { object-fit: contain; } .howto .pencil { width: 1.5cqw; height: 12cqw; object-fit: cover; object-position: top; }
 .howto h3 { font-weight: 900; font-size: 2.3cqw; margin: 1cqw 0 .5cqw; } .howto li p { font-size: max(13px, 2cqw); line-height: 1.4; }
 .howto .tip { font-size: max(13px, 1.5cqw); line-height: 1.6; padding-left: 1.2em; color: var(--dim); } .howto .go { margin-top: 1.8cqw; font-size: max(15px, 2cqw); }
 .list[open] { width: min(52em, 94vw); display: flex; flex-direction: column; gap: .7em; }
@@ -112,8 +112,8 @@ dialog .go { padding: .7em 1.4em; }
 .list input { width: 1.2em; height: 1.2em; accent-color: var(--blue); }
 .list .row { justify-content: space-between; }
 
-/* ---------- 학생 화면: 폰 전체가 내 연필 색. 검은 것은 누르는 것 ---------- */
-.student { --bg: var(--paper); --fg: var(--ink); --mark: var(--red); min-height: 100dvh; display: flex; flex-direction: column; font-size: 1.25rem; background: var(--bg); color: var(--fg); overscroll-behavior: none; }
+/* ---------- 학생 화면: 화면 전체가 내 연필 색. 검은 것은 누르는 것 ---------- */
+.student { --bg: var(--paper); --fg: var(--ink); --mark: var(--red); min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; font-size: 1.25rem; background: var(--bg); color: var(--fg); overscroll-behavior: none; }
 .student[data-c] { --fg: #fff; --mark: #ffd23b; } .student[data-c="2"] { --fg: var(--ink); --mark: var(--red); }
 .student :focus-visible { outline-color: var(--fg); }
 .student::before { content: ''; height: 14px; flex: none; background: var(--fg); transform-origin: left; transform: scaleX(var(--k, 1)); visibility: hidden; }
@@ -158,8 +158,8 @@ dialog .go { padding: .7em 1.4em; }
 .opts.long .opt { font-size: min(1.6rem, 6.2vw); min-height: 5rem; }
 .opt.ok { color: var(--blue); } .opt.ok::before { background: #fff; }
 .opt.no { opacity: .5; text-decoration: line-through; }
-.typing .sent { margin: 0; } /* 폰 글자판이 아래를 가려서 위로 붙여요 */
-.write { display: grid; gap: .8rem; }
+.typing .sent { margin: 0; } /* 글자판이 아래를 가려서 위로 붙여요 */
+.write { display: grid; gap: .6rem; grid-template-columns: 1fr auto; } .write .btn { padding: .5rem 1.1rem; } .typing #note { min-height: 3.4rem; padding: .3rem .8rem; margin: .5rem 0 0; }
 .student input { border: 4px solid var(--ink); border-radius: 0; padding: .6rem .8rem; background: #fff; color: var(--ink); min-width: 0; width: 100%; font-weight: 900; font-size: 1.9rem; text-align: center; }
 .student .mid input { width: 8em; font-size: 2rem; letter-spacing: .1em; }
 input.ok { color: var(--blue) !important; } input.no { text-decoration: line-through; }
@@ -174,6 +174,19 @@ input.ok { color: var(--blue) !important; } input.no { text-decoration: line-thr
 .gift ~ h1 { font: 400 3rem/1.15 var(--logo); }
 @keyframes drop { from { transform: translateY(-80vh) rotate(-50deg); } }
 @media (max-height: 700px) and (orientation: portrait) { #app { padding: .7rem 1rem 1rem; } .sent { padding: .2rem 0; } .opt { min-height: 4.8rem; } .opts { gap: .6rem; } .opts.long .opt { min-height: 4.3rem; } #note { min-height: 4.2rem; margin: .2rem 0 .6rem; } }
+@media (orientation: portrait) and (min-width: 560px) { .sent { padding: .2rem 0; } #note { min-height: 4rem; font-size: 1.4rem; margin: .2rem 0 .7rem; } }
+/* 가로로 놓은 태블릿 */
+@media (orientation: landscape) and (min-height: 521px) {
+  #app { max-width: 44rem; padding: .8rem 1.1rem 1.1rem; } #app.bay, #app.door { max-width: none; } .cup { width: 44rem; margin: 0 auto; }
+  .sent { padding: 0; } .sent.pick { font-size: min(3rem, calc(74vw / var(--w))); }
+  #note { min-height: 3.4rem; margin: .2rem 0 .7rem; font-size: 1.4rem; }
+  .opts { gap: .6rem; } .opt { min-height: 3.8rem; font-size: 2.1rem; } .opts.long .opt { min-height: 3.6rem; font-size: 1.7rem; }
+  .opts.side { grid-template-columns: repeat(var(--c), 1fr); gap: 1.2rem; } .side .opt { min-height: 7rem; font-size: min(2.8rem, calc((40rem / var(--c) - 5rem) / var(--n))); }
+}
+/* 가로에서 직접 쓸 때: 글자판이 절반을 가려서 더 납작하게 */
+@media (orientation: landscape) {
+  #app.typing { padding-top: .2rem; } .typing .sent { font-size: min(2.4rem, calc(86vw / var(--w))); padding: 0 0 .4rem; } .typing #note { min-height: 2.6rem; }
+}
 @media (orientation: landscape) and (max-height: 520px) {
   .opts { grid-auto-flow: column; grid-auto-columns: 1fr; } .opts.long { grid-auto-flow: row; }
   .opt, .opts.long .opt { min-height: 4rem; font-size: min(1.6rem, calc(21vw / var(--n, 1))); } .opts.long .opt { font-size: 1.3rem; min-height: 3.2rem; } .sent { font-size: 1.8rem; padding: .2rem 0; } #note { min-height: 2.4rem; margin: .2rem 0 .4rem; padding: .2rem .6rem; }

@@ -10,6 +10,15 @@ const ID = (() => {
   return i;
 })();
 
+// 태블릿에서는 글자와 단추를 화면에 맞춰 키워요. 글자판이 올라와 높이만 줄었을 때는 그대로 둬요
+let fw = 0, fh = 0;
+function fitScreen() {
+  const w = innerWidth, h = innerHeight; if (w === fw && h <= fh) return; fw = w; fh = h;
+  const px = Math.min(w, h) < 560 ? 16 : w > h ? Math.min(w * .022, h * .037) : Math.min(w * .033, h * .026);
+  document.documentElement.style.fontSize = Math.max(1, Math.min(2.8, px / 16)) * 100 + '%';
+}
+addEventListener('resize', fitScreen); fitScreen();
+
 /* ---------- 접속 ---------- */
 function connect() {
   clearTimeout(retryT); try { peer?.destroy(); } catch { } conn = null;
@@ -95,7 +104,7 @@ const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove(
 const sizes = s => `style="--f:${s.length <= 11 ? 3.5 : s.length <= 16 ? 3 : 2.5}rem;--w:${Math.max(...s.split(' ').map(w => w.length))}"`;
 
 // 보기는 되도록 한 줄에. 문장처럼 긴 보기는 두 줄로 써요
-const opts = a => { const n = Math.max(...a.map(t => t.length)); return `<div class="opts${n > 9 ? ' long' : ''}" style="--n:${n}">${a.map(t => `<button class="opt">${esc(t)}</button>`).join('')}</div>`; };
+const opts = a => { const n = Math.max(...a.map(t => t.length)); return `<div class="opts${n > 9 ? ' long' : a.length === 2 || n <= 4 ? ' side' : ''}" style="--n:${n};--c:${a.length}">${a.map(t => `<button class="opt">${esc(t)}</button>`).join('')}</div>`; };
 
 /* ---------- 문제 ---------- */
 function question(v) {
