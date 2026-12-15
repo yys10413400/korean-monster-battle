@@ -35,13 +35,13 @@ function offline() {
   const b = $('.btn'); if (b) b.onclick = () => { const p = peer; peer = null; clearTimeout(retryT); p?.destroy(); askCode(); };
 }
 function askCode() {
-  show('<form class="mid"><img class="boss" src="img/smug.webp" alt="" width="640" height="640"><h1 class="logo">한글 파괴 몬스터</h1><label for="c">큰 화면에 있는 방 번호를 써요</label><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></form>');
+  show('<form class="mid"><h1 class="logo">한글 파괴 몬스터</h1><label for="c">큰 화면에 있는 방 번호를 써요</label><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></form><div class="cup" aria-hidden="true">' + PENCILS.map((_, i) => pencil(i)).join('') + '</div>', 'door');
   const i = $('#c'); i.oninput = () => { i.value = i.value.replace(/\D/g, ''); $('.btn').disabled = i.value.length !== 6; };
   $('form').onsubmit = e => { e.preventDefault(); if (i.value.length !== 6) return; code = i.value; history.replaceState(null, '', '?c=' + code); tries = 0; offline(); connect(); };
 }
 function onMsg(m) {
   if (m.t === 'full') { const p = peer; peer = null; conn = null; p?.destroy(); show('<div class="mid"><h1>자리가 꽉 찼어요</h1><p>이 방에는 40명까지 들어올 수 있어요.</p></div>'); }
-  else if (m.t === 'me') { color = m.color; document.body.style.setProperty('--me', PENCILS[color]); }
+  else if (m.t === 'me') { color = m.color; document.body.dataset.c = color; document.body.style.setProperty('--bg', FIELDS[color]); $('meta[name=theme-color]').content = FIELDS[color]; }
   else if (m.t === 'view') draw(m.view);
 }
 
@@ -51,8 +51,10 @@ function draw(v) {
   const k = JSON.stringify([v.v, v.n, v.id, v.msg, v.s, v.kind, v.win, v.ch]);
   if (k === key) return; // 다시 연결됐을 때 풀던 문제가 처음으로 돌아가지 않게
   key = k; view = v; scrollTo(0, 0);
-  if (v.v === 'wait') rest(v.msg, v.msg === '곧 시작해요' ? `내 연필은 ${PENCIL_NAMES[color]}색이에요` : '');
-  else if (v.v === 'done') v.kind === 'ask' ? done(v.s) : rest('골랐어요', '큰 화면을 봐요');
+  const go = v.fire && armed; armed = false;
+  if (go) fire(v.msg);
+  else if (v.v === 'wait') rest(v.msg, v.msg === '곧 시작해요' ? `내 연필은 ${PENCIL_NAMES[color]}색이에요` : '');
+  else if (v.v === 'done') v.kind === 'ask' ? done(v.s, v.n) : rest('골랐어요', '큰 화면을 봐요');
   else if (v.v === 'q') question(v);
   else if (v.v === 'pick') pick(v);
   else if (v.v === 'judge') judge(v);
@@ -64,9 +66,36 @@ function timer(v) {
   const end = Date.now() + v.ms, all = v.ms, f = () => b.style.setProperty('--k', Math.max(0, (end - Date.now()) / all));
   f(); timeT = setInterval(f, 250);
 }
-const rest = (a, b = '') => { timer({}); show(`<div class="mid">${pencil(color, 'mine')}<h1>${esc(a)}</h1>${b ? `<p>${esc(b)}</p>` : ''}</div>`); };
-const done = s => { timer({}); show(`<div class="mid">${pencil(color, s ? 'mine up' : 'mine')}<h1>${s === 1 ? '맞았어요! 공격 준비 끝' : s ? '고쳤어요! 공격 준비 끝' : '다음 말에서 또 도전해요'}</h1><p>${s ? '선생님이 누르면 내 연필이 날아가요' : '바른 말은 큰 화면에서 같이 봐요'}</p></div>`); };
+// 내 연필이 화면 아래에 꽂혀 있는 화면. 장전하면 올라오고, 선생님이 공격하면 위로 날아가요
+const bay = (a, b, cls = '', more = '') => { timer({}); show(`<h1>${esc(a)}</h1><p id="sub">${esc(b)}</p>${more}${pencil(color, 'mine')}`, 'bay ' + cls); };
+const rest = (a, b = '') => bay(a, b);
+let armed = false, loadedN = 0; // armed: 맞혀서 이번 공격에 내 연필이 날아가요
+const READY = ['장전 완료!', '선생님이 공격하면 날아가요'];
+function done(s, n) {
+  armed = !!s;
+  if (!s) return bay('다음 말에서 또 도전해요', '바른 말은 큰 화면에서 같이 봐요');
+  if (loadedN === n) return bay(...READY, 'loaded');
+  // 답은 이미 보냈어요. 장전은 기다리는 동안 하는 손놀이라서 안 해도 공격에 들어가요
+  bay(s === 1 ? '정답!' : '고쳤어요!', '연필을 위로 밀어서 장전해요', 'ready', '<button class="pull" id="pull" aria-label="연필 장전하기"><svg viewBox="0 0 40 60" aria-hidden="true"><path d="M5 26 20 9l15 17M5 50l15-17 15 17"/></svg></button>');
+  const b = $('#pull'), p = $('.mine'); let y0 = null, d = 0;
+  const move = v => { d = v; p.style.setProperty('--d', d + 'px'); };
+  const lock = () => {
+    if (!b.isConnected) return; loadedN = n; b.remove(); p.style.removeProperty('--d');
+    app.className = 'bay loaded'; $('h1', app).textContent = READY[0]; $('#sub').textContent = READY[1]; navigator.vibrate?.([20, 40, 60]);
+  };
+  b.onpointerdown = e => { y0 = e.clientY; b.setPointerCapture(e.pointerId); app.classList.add('drag'); };
+  b.onpointermove = e => { if (y0 !== null) move(Math.max(-innerHeight * .34, Math.min(20, e.clientY - y0))); };
+  b.onpointerup = b.onpointercancel = () => { if (y0 === null) return; y0 = null; app.classList.remove('drag'); d < -60 ? lock() : move(0); };
+  b.onclick = e => { if (!e.detail) lock(); }; // 키보드나 화면 읽기 기능으로 누를 때
+}
+const fire = t => { bay('발사!', t, 'loaded'); void app.offsetWidth; app.classList.add('fire'); navigator.vibrate?.(80); };
 const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); };
+
+// 짧은 문장은 아주 크게, 긴 문장도 어절이 잘리지 않게
+const sizes = s => `style="--f:${s.length <= 11 ? 3.5 : s.length <= 16 ? 3 : 2.5}rem;--w:${Math.max(...s.split(' ').map(w => w.length))}"`;
+
+// 보기는 되도록 한 줄에. 문장처럼 긴 보기는 두 줄로 써요
+const opts = a => { const n = Math.max(...a.map(t => t.length)); return `<div class="opts${n > 9 ? ' long' : ''}" style="--n:${n}">${a.map(t => `<button class="opt">${esc(t)}</button>`).join('')}</div>`; };
 
 /* ---------- 문제 ---------- */
 function question(v) {
@@ -76,13 +105,13 @@ function question(v) {
   let spot = ws.map((w, i) => i).filter(i => ws[i].hit); // 지금 고치는 어절
   const live = () => view === v;                       // 시간이 끝나 화면이 바뀌었으면 아무것도 안 해요
   // 둘 중에 고르는 1~2학년은 한 번 틀리면 답이 보이니까 다시 쏘는 힘을 조금 더 줄여요
-  const fin = s => { if (!live()) return; if (!send({ t: 'ans', n: v.n, s })) { key = ''; return; } key = ''; done(s); };
+  const fin = s => { if (!live()) return; if (!send({ t: 'ans', n: v.n, s })) { key = ''; return; } key = ''; done(s, v.n); };
   const right = () => setTimeout(() => fin(!miss ? 1 : L === 1 ? .4 : .6), 450);
   const wrong = () => { miss++; if (miss >= 2) setTimeout(() => fin(0), 600); else note(q.hint); };
-  const sentence = () => ws.map((w, i) => `<span class="w${spot.includes(i) ? ' hit' : ''}">${esc(w.t)}</span>`).join(' ');
+  const size = sizes(q.s), sentence = () => ws.map((w, i) => `<span class="w${spot.includes(i) ? ' hit' : ''}">${esc(w.t)}</span>`).join(' ');
 
   function choose() {
-    show(`<p class="ask">바른 말을 골라요</p><p class="sent">${sentence()}</p><p id="note" role="status"></p><div class="opts">${shuffle([q.r, ...q.o]).map(o => `<button class="opt">${esc(o)}</button>`).join('')}</div>`, 'q');
+    show(`<p class="ask">바른 말을 골라요</p><p class="sent" ${size}>${sentence()}</p><p id="note" role="status"></p>${opts(shuffle([q.r, ...q.o]))}`, 'q');
     if (miss) note(q.hint);
     const all = $$('.opt'), stop = () => all.forEach(x => x.disabled = true);
     all.forEach(b => b.onclick = () => {
@@ -91,7 +120,7 @@ function question(v) {
     });
   }
   function write(alt) { // alt: 다른 곳을 고쳐도 맞는 경우 [고칠 말, [정답들]]
-    show(`<p class="ask">표시한 곳을 바르게 고쳐 써요</p><p class="sent">${sentence()}</p><form class="write"><input id="t" aria-label="바르게 고친 말" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"><button class="btn">고치기</button></form><p id="note" role="status"></p>`, 'q');
+    show(`<p class="ask">표시한 곳을 바르게 고쳐 써요</p><p class="sent" ${size}>${sentence()}</p><form class="write"><input id="t" aria-label="바르게 고친 말" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"><button class="btn">고치기</button></form><p id="note" role="status"></p>`, 'q typing');
     if (miss) note(q.hint);
     const t = $('#t'), btn = $('.btn'); t.focus();
     $('form').onsubmit = e => {
@@ -106,7 +135,7 @@ function question(v) {
   const fix = alt => live() && (L === 2 ? choose() : write(alt));
 
   if (L === 1) return choose();
-  show(`<p class="ask">이상한 곳을 눌러요</p><p class="sent pick">${ws.map((w, i) => `<button class="w" data-i="${i}">${esc(w.t)}</button>`).join('')}</p><p id="note" role="status"></p>`, 'q');
+  show(`<p class="ask">이상한 곳을 눌러요</p><p class="sent pick" ${size}>${ws.map((w, i) => `<button class="w" data-i="${i}">${esc(w.t)}</button>`).join('')}</p><p id="note" role="status"></p>`, 'q');
   const bs = $$('.sent button');
   bs.forEach((b, i) => b.onclick = () => {
     const alt = q.alt?.find(([w]) => ws[i].t.includes(w));
@@ -123,11 +152,11 @@ function question(v) {
 
 /* ---------- 필살기 ---------- */
 function pick(v) {
-  show(`<p class="ask">${v.full ? '어떻게 망가뜨릴까요?' : '선생님에게 쏠 틀린 말을 골라요'}</p>${v.full ? `<p class="sent small">${esc(v.full)}</p>` : ''}<div class="opts long">${v.cands.map(c => `<button class="opt">${esc(c.s)}</button>`).join('')}</div>`, 'q');
+  show(`<p class="ask">${v.full ? '어떻게 망가뜨릴까요?' : '선생님에게 쏠 틀린 말을 골라요'}</p>${v.full ? `<p class="sent" ${sizes(v.full + "      ")}>${esc(v.full)}</p>` : ''}${opts(v.cands.map(c => c.s))}`, 'q');
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'pick', n: v.n, i })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
 function judge(v) {
-  show(`<p class="ask">선생님이 맞게 고쳤나요?</p><p class="sent">${esc(v.full)}</p>${v.also.length ? `<p>'${v.also.map(esc).join("', '")}'도 맞아요</p>` : ''}<div class="opts"><button class="opt">맞게 고쳤어요</button><button class="opt">못 고쳤어요</button></div>`, 'q');
+  show(`<p class="ask">선생님이 맞게 고쳤나요?</p><p class="sent" ${sizes(v.full)}>${esc(v.full)}</p>${v.also.length ? `<p class="ask">'${v.also.map(esc).join("', '")}'도 맞아요</p>` : ''}${opts(['맞게 고쳤어요', '못 고쳤어요'])}`, 'q');
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'judge', n: v.n, ok: i === 0 })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
 
@@ -135,8 +164,8 @@ function judge(v) {
 let tapN = 0, tapC = 0, tapT;
 function tapping(v) {
   if (tapN !== v.n) { tapN = v.n; tapC = 0; }
-  show('<button class="smash" id="tap"><img src="img/hammer.webp" alt=""><b>마구 눌러요!</b><i aria-hidden="true"></i></button>', 'tapping');
-  const b = $('#tap'), i = $('i', b), up = () => { b.style.setProperty('--s', Math.min(1.5, .7 + tapC * .02)); i.textContent = tapC || ''; };
+  show('<button class="smash" id="tap"><b>마구 눌러요!</b><img src="img/hammer.webp" alt=""><i aria-hidden="true"></i></button>', 'tapping');
+  const b = $('#tap'), i = $('i', b), up = () => { b.style.setProperty('--s', Math.min(1.5, .8 + tapC * .02)); i.textContent = tapC || ''; };
   const hit = () => { if (view !== v) return; tapC++; up(); b.classList.toggle('a'); b.classList.toggle('b', !b.classList.contains('a')); navigator.vibrate?.(12); };
   b.onpointerdown = e => { e.preventDefault(); hit(); }; // 여러 손가락으로 눌러도 다 세요
   b.onkeydown = e => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hit(); } };

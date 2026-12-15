@@ -79,7 +79,7 @@ function onAnswer(p, m) {
   else if (m.t === 'pick' && G.phase === 'pick' && Number.isInteger(m.i) && m.i >= 0 && m.i < G.cands.length) p.ans = m.i;
   else if (m.t === 'judge' && G.phase === 'judge') p.ans = m.ok ? 1 : 0;
   else return;
-  p.view = { v: 'done', kind: G.phase, s: p.ans }; Sound.fx('ready'); roster();
+  p.view = { v: 'done', kind: G.phase, s: p.ans, n: stepNo }; Sound.fx('ready'); roster();
 }
 
 /* 연습 친구: 선생님 혼자 미리 해 볼 때 */
@@ -163,7 +163,7 @@ function lobby() {
   const q = qrcode(0, 'M'); q.addData(url); q.make();
   const qr = q.createSvgTag({ scalable: true, margin: 2 });
   const local = /^(localhost|127\.|\[::1\])/.test(location.host) || location.protocol === 'file:';
-  root.innerHTML = `<h1>한글 파괴 몬스터</h1><p class="intro">틀린 말을 먹고 커졌어요.<br>바르게 고쳐서 물리쳐요.</p>
+  root.innerHTML = `<h1>한글 파괴 몬스터</h1><p class="intro">틀린 말을 먹고 커졌어요.<br>바르게 고쳐서 물리쳐요.</p><button id="how">게임 방법</button>
     <aside class="sheet">
       <div class="join"><button class="qr" id="qr" aria-label="QR 코드 크게 보기">${qr}</button><div><p>카메라로 찍거나<br>방 번호를 써요</p><p class="code" aria-label="방 번호">${code}</p></div></div>
       ${local ? '<p class="warn">지금은 이 컴퓨터에서만 열려요. 인터넷 주소로 열어야 학생들이 들어올 수 있어요.</p>' : ''}
@@ -182,8 +182,24 @@ function lobby() {
     dlg.className = 'bigqr'; dlg.innerHTML = `<div class="qr">${qr}</div><p class="code">${code}</p><button class="go">닫기</button>`;
     $('.go', dlg).onclick = () => dlg.close(); dlg.showModal();
   };
+  $('#how').onclick = howTo;
   $('#pickq').onclick = () => pickQuestions(label);
   $('#start').onclick = start; $('#bots').onclick = toggleBots; wire(); roster();
+}
+// 게임 방법: 시작하기 전에 큰 화면에 띄워 놓고 같이 봐요
+function howTo() {
+  const answer = { 1: '폰에서 둘 중 바른 말을 골라요.', 2: '폰에서 이상한 곳을 누르고, 바른 말을 골라요.', 3: '폰에서 이상한 곳을 누르고, 바른 말을 직접 써요.' }[level];
+  const pic = f => `<img src="img/${f}.webp" alt="">`;
+  const steps = [
+    [[0, 1, 2, 3].map(i => pencil(i)).join(''), '들어와요', '폰으로 QR을 찍어요. 내 연필 색이 정해져요.'],
+    [pic('smug'), '고쳐요', answer + ' 빠르기는 상관없어요.'],
+    [pic('hit'), '공격해요', '맞히면 연필을 위로 밀어 장전해요. 많이 맞힐수록 세게 때려요.'],
+    [pic('panic'), '필살기', `선생님에게 틀린 말을 쏴요. ${FIX_SEC}초 안에 못 고치면 몬스터가 크게 맞아요.`],
+    [pic('hammer'), '뿅망치', `${TAP_SEC}초 동안 폰을 마구 눌러 망치를 키워요. 다 키우면 이겨요.`]];
+  dlg.className = 'howto';
+  dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
+    <ul class="tip"><li>선생님은 화면의 빨간 단추나 Enter 키로 다음 장면으로 넘어가요. 시간이 모자라면 '15초 더'를 눌러요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
+  $('.go', dlg).onclick = () => dlg.close(); dlg.showModal();
 }
 function pickQuestions(done) {
   dlg.className = 'list';
@@ -241,7 +257,7 @@ function attack(o, done) {
 function strike() {
   const q = G.q, r = ratio(), colors = players.filter(p => p.ans > 0).map(p => p.color);
   stepNo++; G.open = false; G.phase = 'show'; G.log.push({ q, r });
-  setAll({ v: 'wait', msg: '큰 화면을 봐요' });
+  setAll({ v: 'wait', msg: '큰 화면을 봐요', fire: true });
   const ate = r < .5, k = Math.min(Math.round(HIT * r), Math.max(0, Monster.count - FLOOR)), last = G.i + 1 >= G.list.length;
   attack({ r, k, colors, eat: ate && q.w[0] }, () => reveal(q, q.w, {
     lead: ate ? '몬스터가 틀린 말을 먹었어요. 바른 말을 같이 봐요' : k ? `글자 ${k}개를 떼었어요. ${Monster.count}개 남았어요` : '이제 필살기로만 떼어 낼 수 있어요',
