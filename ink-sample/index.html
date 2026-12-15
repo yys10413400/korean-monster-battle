@@ -1,0 +1,16 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>먹물 보스 타격 견본</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0b0d;overflow:hidden}
+body{display:grid;grid-template-rows:1fr auto;font-family:'Black Han Sans',sans-serif}
+#box{container-type:size;display:grid;place-items:center;min-height:0}
+#stage{position:relative;width:min(100cqw,177.78cqh);aspect-ratio:16/9;overflow:hidden;background:#f6eee2}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+footer{display:flex;gap:.5rem;padding:.6rem .8rem;justify-content:center;flex-wrap:wrap}
+footer button{font:400 1.05rem 'Black Han Sans',sans-serif;border:0;background:#2a2a30;color:#f6eee2;padding:.65rem 1rem;min-height:44px;cursor:pointer;transform:skewX(-8deg)}
+footer button:hover{background:#45454f}footer button.go{background:#e5310f}footer button.go:hover{background:#ff4a26}footer button[aria-pressed=true]{background:#1f5bff}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+</style>
+<div id="box"><div id="stage"><canvas id="back"></canvas><canvas id="boss"></canvas><canvas id="front"></canvas></div></div>
+<footer><button class="go" id="all">처음부터 끝까지 보기</button><button data-a="small">조금 맞힘</button><button data-a="mid">절반 맞힘</button><button data-a="big">거의 다 맞힘</button><button data-a="miss">많이 틀림</button><button data-a="ham">뿅망치</button><button id="slow" aria-pressed="false">느리게 보기</button><button id="re">처음으로</button></footer>
+<script>const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};</script><script src="sound.js"></script><script src="art.js"></script><script src="ink.js"></script></html>
