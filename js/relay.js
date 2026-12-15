@@ -47,7 +47,7 @@ const Relay = (() => {
         if (!c.done) stop = db.added(up, (k, text) => { if (k === 'in') return; db.remove(up + '/' + k).catch(() => { }); take(c, text); });
       }), db.gone(room + '/up', kid => kids.get(kid)?.close())];
     };
-    const claim = async () => { await db.clean(room); await db.set(room + '/own', { host: db.uid, t: db.now() }); if (!dead) listen(); };
+    const claim = async () => { await db.set(room + '/own', { host: db.uid, t: db.now() }); await db.clean(room); /* 내 방이 된 다음에야 뒷정리를 맡길 수 있어요 */ if (!dead) listen(); };
     await claim(); if (dead) return;
     off.push(() => { hear.forEach(f => f()); [...kids.values()].forEach(c => c.close()); });
     let again = 0;
