@@ -9,17 +9,20 @@ const TAP_SEC = 10;   // 뿅망치 키우는 시간
 const taps = n => Math.min(42, 12 + n * .8); // 망치를 다 키우려면 한 명이 눌러야 하는 횟수. 남은 글자가 적을수록 쉬워요
 
 const root = $('#root'), dlg = $('#dlg'), qs = new URLSearchParams(location.search);
-let code = /^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : String(100000 + Math.random() * 900000 | 0);
+const newCode = () => String(100000 + Math.random() * 900000 | 0);
+// 다시 열어도 같은 방 번호를 써요. 아이들이 들고 있는 QR과 번호가 계속 맞아요
+let code = /^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : String(load('monster.code', '')), busy = 0, blocked = 0;
+if (!/^\d{6}$/.test(code)) code = newCode();
 let level = load('monster.level', 2), off = load('monster.off', []), used = [];
 let players = [], guests = new Set(), peer = null, netOK = false, stepNo = 0, G = null, tickT, next = null, lock = 0;
-history.replaceState(null, '', location.search + '#' + code);
+const keepCode = () => { store('monster.code', code); history.replaceState(null, '', location.search + '#' + code); }; keepCode();
 const GIFTS = [...'가나다라마바사아자차카타파하글말뜻얼꿈힘'];
 const on = p => p.bot || !!p.conn?.open, here = () => players.filter(on);
 
 /* ---------- 접속 ---------- */
 function openPeer() {
-  const p = peer = new Peer(PEER_PREFIX + code);
-  p.on('open', () => { netOK = true; netLabel(); });
+  const p = peer = new Peer(PEER_PREFIX + code, NET);
+  p.on('open', () => { netOK = true; busy = 0; netLabel(); });
   p.on('connection', guest);
   p.on('disconnected', () => {
     netOK = false; netLabel();
@@ -27,14 +30,16 @@ function openPeer() {
   });
   p.on('error', e => {
     if (['peer-unavailable', 'webrtc'].includes(e.type)) return;
+    if (e.type === 'unavailable-id' && ++busy > 5 && !G && !players.some(p => !p.bot)) { busy = 0; code = newCode(); keepCode(); lobby(); } // 같은 방이 다른 창에 열려 있으면 새 번호로
     netOK = false; netLabel(e.type === 'unavailable-id' ? '방을 다시 여는 중이에요. 같은 방이 다른 창에 열려 있으면 닫아 주세요.' : '');
     if (e.type === 'unavailable-id' || p.destroyed) setTimeout(() => { if (p === peer) { try { p.destroy(); } catch { } openPeer(); } }, 3000);
   });
 }
-function netLabel(t) { const n = $('#net'); if (n) n.textContent = t || (netOK ? '' : '인터넷에 연결하는 중이에요.'); }
+function netLabel(t) { const n = $('#net'); if (n) n.textContent = t || (!netOK ? '인터넷에 연결하는 중이에요.' : blocked ? '들어오려다 막힌 기기가 있어요. 이 와이파이가 기기끼리 연결하는 것을 막는 것 같아요.' : ''); }
 function drop(c) { guests.delete(c); const p = players.find(p => p.conn === c); if (p) p.conn = null; roster(); }
 function guest(c) {
   let id = null; c.seen = Date.now();
+  setTimeout(() => { if (!c.open && !id) { blocked++; netLabel(); setTimeout(() => { blocked = Math.max(0, blocked - 1); netLabel(); }, 20000); } }, 11000);
   c.on('open', () => { if (guests.size > MAX_KIDS) return c.close(); guests.add(c); });
   c.on('data', m => {
     c.seen = Date.now();
@@ -49,7 +54,7 @@ function guest(c) {
       }
       id = m.id;
       if (p.conn && p.conn !== c) { const old = p.conn; p.conn = null; old.close(); }
-      p.conn = c; guests.delete(c); c.send({ t: 'me', color: p.color }); push(p); roster();
+      p.conn = c; blocked = 0; netLabel(); guests.delete(c); c.send({ t: 'me', color: p.color }); push(p); roster();
       return;
     }
     const p = players.find(p => p.id === id);

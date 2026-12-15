@@ -121,7 +121,7 @@ dialog .go { padding: .7em 1.4em; }
 .student.off::after { content: '다시 연결하는 중이에요'; position: fixed; left: 0; right: 0; bottom: 0; padding: .7em; text-align: center; background: var(--ink); color: #fff; z-index: 5; }
 #app { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 40rem; margin: 0 auto; padding: 1.1rem 1.1rem calc(1.3rem + env(safe-area-inset-bottom)); }
 .mid { margin: auto; text-align: center; display: grid; justify-items: center; gap: .8rem; }
-.mid h1 { font-size: 2rem; }
+.mid h1 { font-size: 2rem; } .mid .num { font-size: 1.6em; font-weight: 900; display: block; letter-spacing: .05em; }
 .mid .logo { font: 400 3rem/1.15 var(--logo); margin-bottom: 1rem; }
 #app.door { padding-bottom: 0; overflow: hidden; }
 .cup { display: flex; justify-content: space-between; height: 24vh; margin: 0 .4rem; }

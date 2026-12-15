@@ -1,7 +1,7 @@
 // 학생 화면
 const app = $('#app');
 let code = (new URLSearchParams(location.search).get('c') || '').replace(/\D/g, '').slice(0, 6);
-let peer, conn, lastPong = 0, retryT, timeT, tries = 0, color = 0, view = null, key = '';
+let peer, conn, lastPong = 0, retryT, timeT, tries = 0, why = '', color = 0, view = null, key = '';
 const send = m => { if (!conn?.open) return false; conn.send(m); return true; };
 const show = (html, cls = '') => { app.className = cls; app.innerHTML = html; };
 const ID = (() => {
@@ -22,25 +22,33 @@ addEventListener('resize', fitScreen); fitScreen();
 /* ---------- 접속 ---------- */
 function connect() {
   clearTimeout(retryT); try { peer?.destroy(); } catch { } conn = null;
-  const p = peer = new Peer();
+  const p = peer = new Peer(NET); let met = false;
   const again = () => { if (p !== peer) return; peer = null; try { p.destroy(); } catch { } conn = null; tries++; offline(); retryT = setTimeout(connect, 2500); };
-  const giveUp = setTimeout(again, 12000);
+  const giveUp = setTimeout(() => { why = met ? 'blocked' : 'net'; again(); }, 12000);
   p.on('open', () => {
+    met = true;
     const c = p.connect(PEER_PREFIX + code, { serialization: 'json', reliable: true });
     c.on('open', () => {
       clearTimeout(giveUp); if (p !== peer) return;
-      conn = c; tries = 0; lastPong = Date.now(); document.body.classList.remove('off'); c.send({ t: 'hello', id: ID });
+      conn = c; tries = 0; why = ''; lastPong = Date.now(); document.body.classList.remove('off'); c.send({ t: 'hello', id: ID });
     });
     c.on('data', m => { if (p === peer) { lastPong = Date.now(); onMsg(m); } });
+    c.on('error', () => { if (!conn) why = 'blocked'; });
     c.on('close', () => { clearTimeout(giveUp); again(); });
   });
-  p.on('error', e => { if (conn?.open && e.type === 'network') return; clearTimeout(giveUp); again(); });
+  p.on('error', e => { if (conn?.open && e.type === 'network') return; why = { 'peer-unavailable': 'room', webrtc: 'blocked' }[e.type] || 'net'; clearTimeout(giveUp); again(); });
 }
 setInterval(() => { if (!conn?.open) return; send({ t: 'ping' }); if (Date.now() - lastPong > 12000) connect(); }, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && peer && code.length === 6) conn?.open ? send({ t: 'ping' }) : connect(); });
+const WHY = { // 왜 못 들어가는지. 계속 다시 해 보면서 보여 줘요
+  room: ['이 번호의 방이 없어요', '큰 화면에 지금 나온 방 번호와 같은지 봐요.'],
+  blocked: ['방은 찾았는데 길이 막혔어요', '이 와이파이가 기기끼리 연결하는 것을 막고 있어요. 선생님께 알려 주세요.'],
+  net: ['인터넷에 연결이 안 돼요', '와이파이가 켜져 있는지 봐요.'],
+};
 function offline() {
   if (view) return document.body.classList.add('off'); // 놀이 중에는 화면을 그대로 두고 알려만 줘요
-  show(`<div class="mid"><h1>방을 찾고 있어요</h1><p>${tries > 1 ? '선생님 화면이 열려 있는지, 방 번호가 맞는지 확인해 주세요.' : '잠깐만 기다려 주세요.'}</p>${tries > 1 ? '<button class="btn">방 번호 다시 쓰기</button>' : ''}</div>`);
+  const [a, b2] = tries && WHY[why] || ['방을 찾고 있어요', '잠깐만 기다려 주세요.'];
+  show(`<div class="mid"><h1>${a}</h1><p>${b2}</p>${tries ? `<p>지금 찾는 방 번호 <b class="num">${code}</b></p>` : ''}${tries ? '<button class="btn">방 번호 다시 쓰기</button>' : ''}</div>`);
   const b = $('.btn'); if (b) b.onclick = () => { const p = peer; peer = null; clearTimeout(retryT); p?.destroy(); askCode(); };
 }
 function askCode() {
