@@ -1,6 +1,6 @@
 // 선생님 화면과 학생 화면이 함께 쓰는 것들
 const PEER_PREFIX = 'hangeul-monster-';
-const PENCILS = ['#E23B2E', '#2E7DD7', '#F2A900', '#2C9C69', '#8A55C7', '#F0719B', '#1FA3B5', '#A8663A'];
+const PENCILS = ['#F0301A', '#2F86FF', '#FFB800', '#1FB573', '#9257F0', '#FF6BA6', '#12B5CC', '#BD6A2C']; // 그림은 img/pen-번호(날아갈 때), img/up-번호(세워 둘 때)
 const PENCIL_NAMES = ['빨간', '파란', '노란', '초록', '보라', '분홍', '청록', '갈'];
 const LEVELS = { 1: { grade: '1~2학년', how: '둘 중에 고르기', sec: 30 }, 2: { grade: '3~4학년', how: '틀린 곳 찾고 고르기', sec: 25 }, 3: { grade: '5~6학년', how: '틀린 곳 찾고 직접 쓰기', sec: 30 } };
 
@@ -33,7 +33,7 @@ function changed(full, from) {
   while (j < A.length - i && j < B.length - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++;
   return A.map((t, k) => ({ t, hit: k >= i && k < A.length - j && !B.includes(t) }));
 }
-const pencilSVG = (c, cls = '') => `<svg class="pencil ${cls}" viewBox="0 0 24 120" aria-hidden="true"><path d="M12 0 22 26H2Z" fill="#F6DDB8"/><path d="M12 0l4 10.5H8Z" fill="${c}"/><path d="M2 26h20v74H2Z" fill="${c}"/><path d="M9 26h6v74H9Z" fill="#fff" opacity=".28"/><path d="M2 100h20v7H2Z" fill="#C9D1D6"/><path d="M2 107h20v6a7 7 0 0 1-7 7H9a7 7 0 0 1-7-7Z" fill="#F39DB0"/></svg>`;
+const pencil = (i, cls = '') => `<img class="pencil ${cls}" src="img/up-${i}.webp" width="56" height="560" alt="">`;
 
 async function keepAwake() {
   const on = async () => { try { if (document.visibilityState === 'visible') await navigator.wakeLock?.request('screen'); } catch { } };

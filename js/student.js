@@ -35,7 +35,7 @@ function offline() {
   const b = $('.btn'); if (b) b.onclick = () => { const p = peer; peer = null; clearTimeout(retryT); p?.destroy(); askCode(); };
 }
 function askCode() {
-  show('<form class="mid"><h1>한글 파괴 몬스터</h1><label for="c">큰 화면에 있는 방 번호를 써요</label><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></form>');
+  show('<form class="mid"><img class="boss" src="img/smug.webp" alt="" width="640" height="640"><h1 class="logo">한글 파괴 몬스터</h1><label for="c">큰 화면에 있는 방 번호를 써요</label><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></form>');
   const i = $('#c'); i.oninput = () => { i.value = i.value.replace(/\D/g, ''); $('.btn').disabled = i.value.length !== 6; };
   $('form').onsubmit = e => { e.preventDefault(); if (i.value.length !== 6) return; code = i.value; history.replaceState(null, '', '?c=' + code); tries = 0; offline(); connect(); };
 }
@@ -48,7 +48,7 @@ function onMsg(m) {
 /* ---------- 화면 ---------- */
 function draw(v) {
   timer(v);
-  const k = JSON.stringify([v.v, v.n, v.id, v.msg, v.s, v.kind, v.win]);
+  const k = JSON.stringify([v.v, v.n, v.id, v.msg, v.s, v.kind, v.win, v.ch]);
   if (k === key) return; // 다시 연결됐을 때 풀던 문제가 처음으로 돌아가지 않게
   key = k; view = v; scrollTo(0, 0);
   if (v.v === 'wait') rest(v.msg, v.msg === '곧 시작해요' ? `내 연필은 ${PENCIL_NAMES[color]}색이에요` : '');
@@ -56,15 +56,16 @@ function draw(v) {
   else if (v.v === 'q') question(v);
   else if (v.v === 'pick') pick(v);
   else if (v.v === 'judge') judge(v);
-  else if (v.v === 'end') rest(v.win ? '물리쳤어요!' : '몬스터가 도망갔어요', v.win ? '참 잘했어요' : '다음에는 꼭 잡아요');
+  else if (v.v === 'tap') tapping(v);
+  else if (v.v === 'end') v.ch ? gift(v.ch) : rest(v.win ? '물리쳤어요!' : '몬스터가 버텼어요', v.win ? '참 잘했어요' : '다음에는 꼭 잡아요');
 }
 function timer(v) {
   clearInterval(timeT); const b = document.body; b.classList.toggle('timed', !!v.ms); if (!v.ms) return;
   const end = Date.now() + v.ms, all = v.ms, f = () => b.style.setProperty('--k', Math.max(0, (end - Date.now()) / all));
   f(); timeT = setInterval(f, 250);
 }
-const rest = (a, b = '') => { timer({}); show(`<div class="mid">${pencilSVG(PENCILS[color], 'mine')}<h1>${esc(a)}</h1>${b ? `<p>${esc(b)}</p>` : ''}</div>`); };
-const done = s => { timer({}); show(`<div class="mid">${pencilSVG(PENCILS[color], s ? 'mine up' : 'mine')}<h1>${s === 1 ? '맞았어요! 공격 준비 끝' : s ? '고쳤어요! 공격 준비 끝' : '다음 말에서 또 도전해요'}</h1><p>${s ? '선생님이 누르면 내 연필이 날아가요' : '바른 말은 큰 화면에서 같이 봐요'}</p></div>`); };
+const rest = (a, b = '') => { timer({}); show(`<div class="mid">${pencil(color, 'mine')}<h1>${esc(a)}</h1>${b ? `<p>${esc(b)}</p>` : ''}</div>`); };
+const done = s => { timer({}); show(`<div class="mid">${pencil(color, s ? 'mine up' : 'mine')}<h1>${s === 1 ? '맞았어요! 공격 준비 끝' : s ? '고쳤어요! 공격 준비 끝' : '다음 말에서 또 도전해요'}</h1><p>${s ? '선생님이 누르면 내 연필이 날아가요' : '바른 말은 큰 화면에서 같이 봐요'}</p></div>`); };
 const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); };
 
 /* ---------- 문제 ---------- */
@@ -129,6 +130,20 @@ function judge(v) {
   show(`<p class="ask">선생님이 맞게 고쳤나요?</p><p class="sent">${esc(v.full)}</p>${v.also.length ? `<p>'${v.also.map(esc).join("', '")}'도 맞아요</p>` : ''}<div class="opts"><button class="opt">맞게 고쳤어요</button><button class="opt">못 고쳤어요</button></div>`, 'q');
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'judge', n: v.n, ok: i === 0 })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
+
+/* ---------- 뿅망치: 마구 누르기 ---------- */
+let tapN = 0, tapC = 0, tapT;
+function tapping(v) {
+  if (tapN !== v.n) { tapN = v.n; tapC = 0; }
+  show('<button class="smash" id="tap"><img src="img/hammer.webp" alt=""><b>마구 눌러요!</b><i aria-hidden="true"></i></button>', 'tapping');
+  const b = $('#tap'), i = $('i', b), up = () => { b.style.setProperty('--s', Math.min(1.5, .7 + tapC * .02)); i.textContent = tapC || ''; };
+  const hit = () => { if (view !== v) return; tapC++; up(); b.classList.toggle('a'); b.classList.toggle('b', !b.classList.contains('a')); navigator.vibrate?.(12); };
+  b.onpointerdown = e => { e.preventDefault(); hit(); }; // 여러 손가락으로 눌러도 다 세요
+  b.onkeydown = e => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hit(); } };
+  up(); clearInterval(tapT); let sent = 0;
+  tapT = setInterval(() => { if (view !== v) return clearInterval(tapT); if (tapC !== sent && send({ t: 'tap', n: v.n, c: tapC })) sent = tapC; }, 150);
+}
+const gift = ch => { timer({}); show(`<div class="mid"><p>내가 떼어 낸 글자</p><div class="gift" aria-hidden="true">${esc(ch)}</div><h1>물리쳤어요!</h1><p>참 잘했어요</p></div>`); };
 
 addEventListener('pagehide', () => peer?.destroy());
 addEventListener('pageshow', e => { if (e.persisted && code.length === 6) connect(); });
