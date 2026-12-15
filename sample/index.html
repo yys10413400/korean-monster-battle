@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 몬스터 견본</title>
+<link rel="icon" href="../icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@800&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: NanumSquareRound; src: url(../vendor/NanumSquareRoundB.woff2) format('woff2'); font-weight: 700; }
+* { box-sizing: border-box; margin: 0; }
+body { height: 100vh; overflow: hidden; background: #F3F7F4; color: #18233F; font: 700 18px/1.4 NanumSquareRound, sans-serif; word-break: keep-all; user-select: none; }
+canvas { position: fixed; inset: 0; }
+#fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#fx b { position: absolute; font: 800 5vw/1 Hahmlet, serif; color: #FFE45C; -webkit-text-stroke: .16em #18233F; paint-order: stroke fill; transform: translate(-50%, -50%); animation: pop .7s both cubic-bezier(.2, 1.6, .4, 1); white-space: nowrap; }
+#fx b.huge { font-size: 24vw; color: #fff; -webkit-text-stroke-color: #D6322A; animation: huge 1.3s both cubic-bezier(.2, 1.7, .4, 1); }
+@keyframes pop { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-14deg); } 35%, 70% { transform: translate(-50%, -60%) scale(1) rotate(var(--r, 6deg)); opacity: 1; } 100% { transform: translate(-50%, -110%) scale(.9); opacity: 0; } }
+@keyframes huge { 0% { transform: translate(-50%, -50%) scale(.3) rotate(-10deg); } 22%, 78% { transform: translate(-50%, -50%) scale(1) rotate(-6deg); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.25) rotate(-6deg); opacity: 0; } }
+#say { position: fixed; left: 50%; top: 7vh; transform: translateX(-50%); font: 800 clamp(22px, 3vw, 54px)/1.25 Hahmlet, serif; text-align: center; white-space: nowrap; }
+#words { position: fixed; left: 0; right: 0; top: 12vh; display: flex; justify-content: center; gap: 3vw; pointer-events: none; }
+#words span { font: 800 clamp(26px, 4.4vw, 80px)/1 Hahmlet, serif; padding: .3em .45em; background: #fff; border: 3px solid #18233F; animation: up .5s both cubic-bezier(.2, 1.5, .4, 1); }
+#words span.bad { color: #D6322A; } #words span.ok { background: #FFE45C; animation: flip .4s both cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes up { from { transform: translateY(45vh) scale(.2) rotate(-40deg); } } @keyframes flip { from { transform: scale(1.5, .1); } }
+#bar { position: fixed; left: 0; right: 0; bottom: 3.5vh; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+button { font: inherit; border: 0; border-radius: 10px; padding: .75em 1.3em; background: #18233F; color: #fff; cursor: pointer; }
+button.main { background: #D6322A; } button.plain { background: none; color: #55617A; text-decoration: underline; }
+button:disabled { background: #8A94A0; cursor: default; } :focus-visible { outline: 4px solid #2E7DD7; outline-offset: 3px; }
+#note { position: fixed; inset: 0; display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<p id="note">3D 몬스터를 불러오는 중이에요</p>
+<div id="fx"></div><p id="say" role="status"></p><div id="words"></div>
+<div id="bar"><button id="one">한 명이 공격</button><button id="many">다 같이 공격</button><button id="ham" class="main">뿅망치 키우기</button><button id="snd" class="plain">소리 끄기</button></div>
+<script type="module" src="monster3d.js"></script>
+</body>
+</html>
