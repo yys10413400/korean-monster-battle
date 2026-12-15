@@ -1,7 +1,7 @@
 // 학생 화면
 const app = $('#app');
 let code = (new URLSearchParams(location.search).get('c') || '').replace(/\D/g, '').slice(0, 6);
-let peer, conn, lastPong = 0, retryT, timeT, tries = 0, why = '', color = 0, view = null, key = '';
+let conn, lastPong = 0, retryT, timeT, tries = 0, why = '', color = 0, view = null, key = '';
 const send = m => { if (!conn?.open) return false; conn.send(m); return true; };
 const show = (html, cls = '') => { app.className = cls; app.innerHTML = html; };
 const ID = (() => {
@@ -20,26 +20,38 @@ function fitScreen() {
 addEventListener('resize', fitScreen); fitScreen();
 
 /* ---------- 접속 ---------- */
+// 먼저 Firebase를 거쳐 들어가 보고, 안 되면 기기끼리 바로 이어 봐요
+let link = null;
+function leave() { const l = link; link = null; conn = null; clearTimeout(retryT); l?.stop.forEach(f => { try { f(); } catch { } }); }
 function connect() {
-  clearTimeout(retryT); try { peer?.destroy(); } catch { } conn = null;
-  const p = peer = new Peer(NET); let met = false;
-  const again = () => { if (p !== peer) return; peer = null; try { p.destroy(); } catch { } conn = null; tries++; offline(); retryT = setTimeout(connect, 2500); };
-  const giveUp = setTimeout(() => { why = met ? 'blocked' : 'net'; again(); }, 12000);
+  leave(); const L = link = { stop: [] }, live = () => link === L;
+  const again = w => { if (!live()) return; leave(); why = w || ''; tries++; offline(); retryT = setTimeout(connect, 2500); };
+  const use = c => {
+    if (!live()) return c.close();
+    conn = c; tries = 0; why = ''; lastPong = Date.now(); document.body.classList.remove('off');
+    c.on('data', m => { if (live()) { lastPong = Date.now(); onMsg(m); } });
+    c.on('close', () => again()); c.start?.(); c.send({ t: 'hello', id: ID });
+  };
+  let late = false; const t = setTimeout(() => { late = true; direct(L, live, again, use); }, 9000);
+  L.stop.push(() => clearTimeout(t));
+  Relay.join(code).then(c => { clearTimeout(t); if (late || !live()) return c.close(); L.stop.push(() => c.close()); use(c); },
+    () => { clearTimeout(t); if (!late && live()) direct(L, live, again, use); });
+}
+function direct(L, live, again, use) {
+  const p = new Peer(NET); let met = false, bad = '';
+  const giveUp = setTimeout(() => again(met ? 'blocked' : 'net'), 12000);
+  L.stop.push(() => { clearTimeout(giveUp); p.destroy(); });
   p.on('open', () => {
-    met = true;
+    if (met || !live()) return; met = true;
     const c = p.connect(PEER_PREFIX + code, { serialization: 'json', reliable: true });
-    c.on('open', () => {
-      clearTimeout(giveUp); if (p !== peer) return;
-      conn = c; tries = 0; why = ''; lastPong = Date.now(); document.body.classList.remove('off'); c.send({ t: 'hello', id: ID });
-    });
-    c.on('data', m => { if (p === peer) { lastPong = Date.now(); onMsg(m); } });
-    c.on('error', () => { if (!conn) why = 'blocked'; });
-    c.on('close', () => { clearTimeout(giveUp); again(); });
+    c.on('open', () => { clearTimeout(giveUp); use(c); });
+    c.on('error', () => { if (!conn) bad = 'blocked'; });
+    c.on('close', () => again(bad));
   });
-  p.on('error', e => { if (conn?.open && e.type === 'network') return; why = { 'peer-unavailable': 'room', webrtc: 'blocked' }[e.type] || 'net'; clearTimeout(giveUp); again(); });
+  p.on('error', e => { if (conn?.open && e.type === 'network') return; again({ 'peer-unavailable': 'room', webrtc: 'blocked' }[e.type] || bad || 'net'); });
 }
 setInterval(() => { if (!conn?.open) return; send({ t: 'ping' }); if (Date.now() - lastPong > 12000) connect(); }, 4000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && peer && code.length === 6) conn?.open ? send({ t: 'ping' }) : connect(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && link && code.length === 6) conn?.open ? send({ t: 'ping' }) : connect(); });
 const WHY = { // 왜 못 들어가는지. 계속 다시 해 보면서 보여 줘요
   room: ['이 번호의 방이 없어요', '큰 화면에 지금 나온 방 번호와 같은지 봐요.'],
   blocked: ['방은 찾았는데 길이 막혔어요', '이 와이파이가 기기끼리 연결하는 것을 막고 있어요. 선생님께 알려 주세요.'],
@@ -49,7 +61,7 @@ function offline() {
   if (view) return document.body.classList.add('off'); // 놀이 중에는 화면을 그대로 두고 알려만 줘요
   const [a, b2] = tries && WHY[why] || ['방을 찾고 있어요', '잠깐만 기다려 주세요.'];
   show(`<div class="mid"><h1>${a}</h1><p>${b2}</p>${tries ? `<p>지금 찾는 방 번호 <b class="num">${code}</b></p>` : ''}${tries ? '<button class="btn">방 번호 다시 쓰기</button>' : ''}</div>`);
-  const b = $('.btn'); if (b) b.onclick = () => { const p = peer; peer = null; clearTimeout(retryT); p?.destroy(); askCode(); };
+  const b = $('.btn'); if (b) b.onclick = () => { leave(); askCode(); };
 }
 function askCode() {
   show('<form class="mid"><h1 class="logo">한글 파괴 몬스터</h1><label for="c">큰 화면에 있는 방 번호를 써요</label><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></form><div class="cup" aria-hidden="true">' + PENCILS.map((_, i) => pencil(i)).join('') + '</div>', 'door');
@@ -57,8 +69,8 @@ function askCode() {
   $('form').onsubmit = e => { e.preventDefault(); if (i.value.length !== 6) return; code = i.value; history.replaceState(null, '', '?c=' + code); tries = 0; offline(); connect(); };
 }
 function onMsg(m) {
-  if (m.t === 'full') { const p = peer; peer = null; conn = null; p?.destroy(); show('<div class="mid"><h1>자리가 꽉 찼어요</h1><p>이 방에는 40명까지 들어올 수 있어요.</p></div>'); }
-  else if (m.t === 'me') { color = m.color; document.body.dataset.c = color; document.body.style.setProperty('--bg', FIELDS[color]); $('meta[name=theme-color]').content = FIELDS[color]; }
+  if (m.t === 'full') { leave(); show('<div class="mid"><h1>자리가 꽉 찼어요</h1><p>이 방에는 40명까지 들어올 수 있어요.</p></div>'); }
+  else if (m.t === 'me') { color = PENCILS[m.color] ? +m.color : 0; document.body.dataset.c = color; document.body.style.setProperty('--bg', FIELDS[color]); $('meta[name=theme-color]').content = FIELDS[color]; }
   else if (m.t === 'view') draw(m.view);
 }
 
@@ -187,10 +199,10 @@ function tapping(v) {
   b.onpointerdown = e => { e.preventDefault(); hit(); }; // 여러 손가락으로 눌러도 다 세요
   b.onkeydown = e => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hit(); } };
   up(); clearInterval(tapT); let sent = 0;
-  tapT = setInterval(() => { if (view !== v) return clearInterval(tapT); if (tapC !== sent && send({ t: 'tap', n: v.n, c: tapC })) sent = tapC; }, 150);
+  tapT = setInterval(() => { if (view !== v) return clearInterval(tapT); if (tapC !== sent && send({ t: 'tap', n: v.n, c: tapC })) sent = tapC; }, conn?.relay ? 350 : 150);
 }
 const gift = ch => { timer({}); show(`<div class="mid"><p>내가 떼어 낸 글자</p><div class="gift" aria-hidden="true">${esc(ch)}</div><h1>물리쳤어요!</h1><p>참 잘했어요</p></div>`); };
 
-addEventListener('pagehide', () => peer?.destroy());
+addEventListener('pagehide', leave);
 addEventListener('pageshow', e => { if (e.persisted && code.length === 6) connect(); });
 keepAwake(); if (code.length === 6) { offline(); connect(); } else askCode();

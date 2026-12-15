@@ -14,7 +14,7 @@ const newCode = () => String(100000 + Math.random() * 900000 | 0);
 let code = /^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : String(load('monster.code', '')), busy = 0, blocked = 0;
 if (!/^\d{6}$/.test(code)) code = newCode();
 let level = load('monster.level', 2), off = load('monster.off', []), used = [];
-let players = [], guests = new Set(), peer = null, netOK = false, stepNo = 0, G = null, tickT, next = null, lock = 0;
+let players = [], guests = new Set(), peer = null, netOK = false, viaOK = false, viaCode = '', stepNo = 0, G = null, tickT, next = null, lock = 0;
 const keepCode = () => { store('monster.code', code); history.replaceState(null, '', location.search + '#' + code); }; keepCode();
 const GIFTS = [...'가나다라마바사아자차카타파하글말뜻얼꿈힘'];
 const on = p => p.bot || !!p.conn?.open, here = () => players.filter(on);
@@ -22,7 +22,7 @@ const on = p => p.bot || !!p.conn?.open, here = () => players.filter(on);
 /* ---------- 접속 ---------- */
 function openPeer() {
   const p = peer = new Peer(PEER_PREFIX + code, NET);
-  p.on('open', () => { netOK = true; busy = 0; netLabel(); });
+  p.on('open', () => { netOK = true; busy = 0; netLabel(); openRelay(); });
   p.on('connection', guest);
   p.on('disconnected', () => {
     netOK = false; netLabel();
@@ -35,7 +35,13 @@ function openPeer() {
     if (e.type === 'unavailable-id' || p.destroyed) setTimeout(() => { if (p === peer) { try { p.destroy(); } catch { } openPeer(); } }, 3000);
   });
 }
-function netLabel(t) { const n = $('#net'); if (n) n.textContent = t || (!netOK ? '인터넷에 연결하는 중이에요.' : blocked ? '들어오려다 막힌 기기가 있어요. 이 와이파이가 기기끼리 연결하는 것을 막는 것 같아요.' : ''); }
+// 와이파이가 막혀도 들어올 수 있는 길도 함께 열어요. 방 번호가 정해진 다음 한 번만
+function openRelay() {
+  if (viaCode === code) return; viaCode = code; const mine = code;
+  Relay.host(code, guest, ok => { if (mine === code) { viaOK = ok; netLabel(); } }).catch(e => { console.warn('Firebase 길을 열지 못했어요:', e.code || e.message); if (viaCode === mine) viaCode = ''; });
+}
+setTimeout(() => { if (!netOK && !busy) openRelay(); }, 9000);
+function netLabel(t) { const n = $('#net'); if (n) n.textContent = viaOK ? '' : t || (!netOK ? '인터넷에 연결하는 중이에요.' : blocked ? '들어오려다 막힌 기기가 있어요. 이 와이파이가 기기끼리 연결하는 것을 막는 것 같아요.' : ''); }
 function drop(c) { guests.delete(c); const p = players.find(p => p.conn === c); if (p) p.conn = null; roster(); }
 function guest(c) {
   let id = null; c.seen = Date.now();
