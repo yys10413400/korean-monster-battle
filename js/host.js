@@ -100,7 +100,7 @@ function bot(p, v) {
   if (v.v === 'q') say({ t: 'ans', s: Math.random() < .62 ? 1 : Math.random() < .7 ? (level === 1 ? .4 : .6) : 0 }, 2500, 7000);
   if (v.v === 'pick') say({ t: 'pick', i: Math.random() * G.cands.length | 0 }, 1200, 4000);
   if (v.v === 'tap') { const f = () => { if (stepNo !== n || G?.phase !== 'tap') return; onTap(p, { n, c: (p.c = (p.c || 0) + 1) }); p.tm = setTimeout(f, 110 + Math.random() * 170); }; p.c = 0; p.tm = setTimeout(f, 300 + Math.random() * 600); }
-  if (v.v === 'judge') say({ t: 'judge', ok: Math.random() < .4 }, 900, 2500);
+  if (v.v === 'judge') say({ t: 'judge', ok: Math.random() < .7 ? G.ok : !G.ok }, 900, 2500);
 }
 function toggleBots() {
   if (players.some(p => p.bot)) { players.forEach(p => clearTimeout(p.tm)); players = players.filter(p => !p.bot); }
@@ -205,11 +205,11 @@ function howTo() {
     [[0, 1, 2, 3].map(i => pencil(i)).join(''), '들어와요', '카메라로 QR을 찍어요. 내 연필 색이 정해져요.'],
     [pic('smug'), '고쳐요', answer + ' 빠르기는 상관없어요.'],
     [pic('hit'), '공격해요', '맞히면 연필을 위로 밀어 장전해요. 많이 맞힐수록 세게 때려요.'],
-    [pic('panic'), '필살기', `선생님에게 틀린 말을 쏴요. ${FIX_SEC}초 안에 못 고치면 몬스터가 크게 맞아요.`],
+    [pic('panic'), '필살기', '선생님에게 틀린 말을 쏴요. 선생님이 틀리면 알아채야 크게 때려요.'],
     [pic('hammer'), '뿅망치', `${TAP_SEC}초 동안 화면을 마구 눌러 망치를 키워요. 다 키우면 이겨요.`]];
   dlg.className = 'howto';
   dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
-    <ul class="tip"><li>선생님은 화면의 빨간 단추나 Enter 키로 다음 장면으로 넘어가요. 시간이 모자라면 '15초 더'를 눌러요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
+    <ul class="tip"><li>선생님은 화면의 빨간 단추나 Enter 키로 다음 장면으로 넘어가요. 시간이 모자라면 '15초 더'를 눌러요.</li><li>필살기에서는 선생님이 ${FIX_SEC}초 안에 답을 눌러요. 일부러 틀려서 학생들을 속여 봐도 좋아요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
   $('.go', dlg).onclick = () => dlg.close(); dlg.showModal();
 }
 function pickQuestions(done) {
@@ -288,7 +288,7 @@ function reveal(q, w, o, won) {
 function finale() {
   stepNo++; G.phase = 'intro'; G.open = false; bar('');
   setAll({ v: 'wait', msg: '이번에는 우리가 틀린 말을 쏠 차례예요' });
-  page('ask', { lead: '마지막 필살기', text: '이제 선생님이 고칠 차례', why: `<p class="hint">틀린 말을 골라 선생님에게 쏘세요. 선생님이 ${FIX_SEC}초 안에 못 고치면 몬스터가 크게 맞아요.</p>`, btn: '필살기 시작', fn: shot });
+  page('ask', { lead: '마지막 필살기', text: '이제 선생님이 고칠 차례', why: `<p class="hint">틀린 말을 골라 선생님에게 쏘세요. 선생님이 틀렸을 때 알아채면 몬스터가 크게 맞아요.</p>`, btn: '필살기 시작', fn: shot });
 }
 function shot() {
   G.shot++; stepNo++; G.phase = 'pick'; G.open = true;
@@ -302,29 +302,38 @@ function shot() {
   setAll({ v: 'pick', n: stepNo, end, cands: G.cands, full: level === 2 ? byId(G.cands[0].id).full : '' });
   page('ask', { lead: '내 화면에서 골라요', text: level === 2 ? '어떻게 망가뜨릴까요?' : '어떤 틀린 말을 쏠까요?', why: '<p class="hint">선생님이 못 고칠 것 같은 걸로 골라요.</p>', btn: '쏘기', fn: fix });
 }
+// 선생님이 큰 화면에서 답을 눌러요. 일부러 틀려서 학생들을 속여도 돼요
 function fix() {
   next = null;
   const votes = G.cands.map((_, i) => players.filter(p => p.ans === i).length);
-  const c = G.cands[shuffle(votes.map((v, i) => [v, i])).sort((a, b) => b[0] - a[0])[0][1]];
+  const c = G.cands[shuffle(votes.map((v, i) => [v, i])).sort((a, b) => b[0] - a[0])[0][1]], q = byId(c.id);
   G.colors = players.filter(p => p.ans != null).map(p => p.color);
-  stepNo++; G.phase = 'fix'; G.open = false; G.c = c; G.q = byId(c.id); G.seen.push(c.id);
+  stepNo++; G.phase = 'fix'; G.open = false; G.c = c; G.q = q; G.pick = null; G.ok = false; G.seen.push(c.id);
   setAll({ v: 'wait', msg: '선생님이 고치는 중이에요. 쉿!' });
-  page('ask', { lead: '선생님, 바르게 고쳐서 크게 말해 주세요', text: c.s, btn: '답 보기', fn: judge });
-  say(c.s); clock(FIX_SEC, () => { if (G?.phase === 'fix') judge(); });
+  const list = shuffle([q.r, ...(level === 1 ? q.o : level === 2 ? [q.w[0], ...q.o].filter(x => x !== c.w[0]) : q.trap)]);
+  page('ask', { lead: '선생님, 바른 말을 눌러 주세요', text: c.s, html: wrap(c.s, c.w, 'u'), why: `<div class="picks">${list.map(x => `<button>${esc(x)}</button>`).join('')}</div>` });
+  $$('.picks button').forEach((b, i) => b.onclick = () => { if (G?.phase === 'fix' && Date.now() > lock) judge(list[i]); });
+  say(c.s); clock(FIX_SEC, () => { if (G?.phase === 'fix') hit(); });
 }
-function judge() {
-  next = null; stepNo++; G.phase = 'judge'; G.open = true; clock(0); Sound.hush();
-  setAll({ v: 'judge', n: stepNo, full: G.q.full, also: G.q.also || [] });
-  reveal(G.q, G.c.w, { lead: '선생님이 맞게 고쳤나요? 내 화면에서 골라요', btn: '결과 보기', fn: hit });
+function judge(x) {
+  const s = G.c.s.replace(G.c.w[0], x);
+  stepNo++; G.phase = 'judge'; G.open = true; G.pick = x; G.ok = x === G.q.r; clock(0); Sound.hush();
+  setAll({ v: 'judge', n: stepNo, s, w: x });
+  page('ask', { lead: '선생님이 이렇게 고쳤어요', text: s, html: wrap(s, [x], 'mark'), why: '<p class="hint">맞았을까요, 틀렸을까요? 내 화면에서 골라요.</p>', btn: '정답 보기', fn: hit }); say(s);
 }
+// 학생들이 맞게 알아챘는지 저마다 알려 줘요
+function tell() {
+  G.view = { v: 'wait', msg: '큰 화면을 봐요' };
+  players.forEach(p => { const a = p.ans; p.ans = null; p.view = { ...G.view, ...(a != null && { msg: !!a === G.ok ? '잘 알아챘어요!' : '앗, 속았어요!' }) }; push(p); });
+}
+// 선생님이 틀린 것을 반 이상이 알아채면 크게 맞아요. 시간 안에 못 골랐을 때도 크게 맞아요
 function hit() {
-  const yes = players.filter(p => p.ans === 1).length, no = players.filter(p => p.ans === 0).length;
-  const miss = no > yes, k = Math.max(0, Math.min(Monster.count - 3, miss ? 4 : 1)); // 뿅망치로 뗄 글자는 남겨 둬요
-  stepNo++; G.phase = 'hit'; G.open = false;
-  setAll({ v: 'wait', msg: miss ? '크게 맞혔어요!' : '선생님이 막았어요' });
-  const last = G.shot >= SHOTS || Monster.count - k <= 3;
-  attack({ r: miss ? .7 : .2, k, colors: G.colors.length ? G.colors : [0] }, () => reveal(G.q, G.c.w, {
-    lead: `${miss ? '선생님이 못 고쳤어요!' : '선생님이 막았어요.'} ${k ? `글자 ${k}개가 떨어졌어요` : '이제 뿅망치 차례예요'}`, btn: last ? '뿅망치 꺼내기' : '다음 필살기', fn: last ? hammer : shot }));
+  const yes = players.filter(p => p.ans === 1).length, no = players.filter(p => p.ans === 0).length, late = G.pick === null;
+  const big = late || !G.ok && no > 0 && no >= yes, k = Math.max(0, Math.min(Monster.count - 3, big ? 4 : 1)); // 뿅망치로 뗄 글자은 남겨 둬요
+  next = null; stepNo++; G.phase = 'hit'; G.open = false; tell();
+  const last = G.shot >= SHOTS || Monster.count - k <= 3, why = late ? '선생님이 시간 안에 못 고쳤어요!' : G.ok ? '선생님이 맞게 고쳤어요.' : big ? `선생님이 틀렸어요! ${no}명이 알아챘어요.` : '선생님이 틀렸는데 속았어요.';
+  attack({ r: big ? .7 : .2, k, colors: G.colors.length ? G.colors : [0] }, () => reveal(G.q, G.pick && !G.ok ? [G.pick] : G.c.w, {
+    lead: `${why} ${k ? `글자 ${k}개가 떨어졌어요` : '이제 뿅망치 차례예요'}`, btn: last ? '뿅망치 꺼내기' : '다음 필살기', fn: last ? hammer : shot }));
 }
 
 /* ---------- 뿅망치: 다 같이 화면을 두드려 키워요 ---------- */

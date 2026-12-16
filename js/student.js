@@ -185,7 +185,7 @@ function pick(v) {
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'pick', n: v.n, i })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
 function judge(v) {
-  show(`<p class="ask">선생님이 맞게 고쳤나요?</p><p class="sent" ${sizes(v.full)}>${esc(v.full)}</p>${v.also.length ? `<p class="ask">'${v.also.map(esc).join("', '")}'도 맞아요</p>` : ''}${opts(['맞게 고쳤어요', '못 고쳤어요'])}`, 'q');
+  show(`<p class="ask">선생님이 고친 말이에요. 맞았을까요?</p><p class="sent" ${sizes(v.s)}>${esc(v.s).replace(esc(v.w), `<mark>${esc(v.w)}</mark>`)}</p>${opts(['맞았어요', '틀렸어요'])}`, 'q');
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'judge', n: v.n, ok: i === 0 })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
 

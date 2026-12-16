@@ -55,6 +55,9 @@ h1, h2 { font-weight: 900; line-height: 1.2; text-wrap: balance; }
 #sent.plain { top: 3.6cqw; height: 9cqw; font-size: 5cqw; }
 #sent u { text-decoration: none; background: linear-gradient(var(--red), var(--red)) 0 100% / 100% .13em no-repeat; }
 #sent b, .review b { font-weight: 900; color: var(--blue); }
+mark { color: inherit; background: #ffe08a; } .student .sent mark { color: var(--ink); } .student[data-c="2"] .sent mark { background: #fff; }
+/* 필살기: 선생님이 누르는 답 */
+.picks { display: grid; gap: .9cqw; } .picks button { border: .25cqw solid var(--ink); background: #fff; font-weight: 900; font-size: 3cqw; line-height: 1.2; padding: .75cqw 1.4cqw; text-align: left; } .picks button:hover { background: var(--ink); color: #fff; }
 #sent b.wait { visibility: hidden; }
 #why { position: absolute; left: 4cqw; width: 56cqw; top: 29.4cqw; transition: opacity .25s; }
 #why.wait { opacity: 0; transition: none; }
