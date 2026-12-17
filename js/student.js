@@ -95,7 +95,7 @@ function draw(v) {
   else if (v.v === 'pick') pick(v);
   else if (v.v === 'judge') judge(v);
   else if (v.v === 'tap') tapping(v);
-  else if (v.v === 'end') v.ch ? gift(v.ch) : rest(v.win ? '물리쳤어요!' : '몬스터가 버텼어요', v.win ? '참 잘했어요' : '다음에는 꼭 잡아요');
+  else if (v.v === 'end') v.ch ? gift(v.ch) : rest(v.win ? '물리쳤어요!' : '활자 장군이 버텼어요', v.win ? '참 잘했어요' : '다음에는 꼭 잡아요');
 }
 function timer(v) {
   clearInterval(timeT); const b = document.body; b.classList.toggle('timed', !!v.ms); if (!v.ms) return;
