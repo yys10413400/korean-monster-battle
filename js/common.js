@@ -3,8 +3,6 @@ const PEER_PREFIX = 'hangeul-monster-';
 // PeerJS에 들어 있던 무료 중계 서버가 없어져서(2026-12 확인) 주소 찾기 서버만 써요. 기기끼리 바로 이어져야 해요
 const NET = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
 const PENCILS = ['#F0301A', '#2F86FF', '#FFB800', '#1FB573', '#9257F0', '#FF6BA6', '#12B5CC', '#BD6A2C']; // 그림은 img/pen-번호(날아갈 때), img/up-번호(세워 둘 때)
-// 학생 폰 바탕색. 흰 글자가 또렷하게 보이도록 연필 색보다 조금 진하고, 노랑만 검은 글자를 써요
-const FIELDS = ['#D3220C', '#1A66E8', '#FFC21A', '#0B7F4F', '#7A3BE0', '#CF2169', '#007D93', '#96501B'];
 const PENCIL_NAMES = ['빨간', '파란', '노란', '초록', '보라', '분홍', '청록', '갈'];
 const LEVELS = { 1: { grade: '1~2학년', how: '둘 중에 고르기', sec: 30 }, 2: { grade: '3~4학년', how: '틀린 곳 찾고 고르기', sec: 25 }, 3: { grade: '5~6학년', how: '틀린 곳 찾고 직접 쓰기', sec: 30 } };
 

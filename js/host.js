@@ -3,10 +3,11 @@ const ROUNDS = 8;     // 한 판에 나오는 문제 수
 const START = 48;     // 몬스터 몸에 처음 붙어 있는 글자 수
 const HIT = 5;        // 모두 맞혔을 때 떨어지는 글자 수
 const KEEP = 3;       // 뿅망치로 뗄 글자은 이만큼 남겨요
-const EVERY = 2;      // 문제를 이만큼 풀 때마다 필살기가 나와요
+const EVERY = 4;      // 문제를 이만큼 풀 때마다 필살기가 나와요
 const PICK_SEC = 15, FIX_SEC = 10, JUDGE_SEC = 12, MAX_KIDS = 40;
-const TAP_SEC = 10;   // 뿅망치 키우는 시간
-const taps = n => Math.min(42, 12 + n * .8); // 망치를 다 키우려면 한 명이 눌러야 하는 횟수. 남은 글자가 적을수록 쉬워요
+const TAP_SEC = 20;   // 뿅망치 키우는 시간
+const RATE = { 1: 4, 2: 5, 3: 5 }; // 한 명이 1초에 이만큼까지만 세요. 몇 명이 하든, 아주 빨리 두드려도 비슷하게 걸려요
+const taps = n => Math.max(11, Math.min(15, 10 + n * .25)) * RATE[level]; // 망치를 다 키우려면 한 명이 눌러야 하는 횟수. 남은 것이 적을수록 쉬워요
 
 const root = $('#root'), dlg = $('#dlg'), qs = new URLSearchParams(location.search);
 const newCode = () => String(100000 + Math.random() * 900000 | 0);
@@ -353,16 +354,19 @@ function hammer() {
   Monster.hammer(); say('하, 하나도 안 무섭거든?');
 }
 function tapping() {
-  stepNo++; G.phase = 'tap'; G.need = taps(Monster.count); G.power = 0; players.forEach(p => { p.taps = p.tapOld = p.tapNow = 0; });
+  stepNo++; G.phase = 'tap'; G.need = taps(Monster.count); G.power = G.told = 0; players.forEach(p => { p.taps = p.tapOld = p.tapNow = 0; });
   G.t0 = Date.now(); const end = clock(TAP_SEC, slam); setAll({ v: 'tap', n: stepNo, end });
-  page('tap', { big: false, text: '눌러요! 더 빨리!', html: '눌러요! 더 빨리!<span class="gauge" role="img" aria-label="뿅망치 크기"><i></i></span>' });
+  page('tap', { big: false, text: '1단계! 다 같이 두드려요!', html: '<span id="grow">1단계! 다 같이 두드려요!</span><span class="gauge" role="img" aria-label="뿅망치 크기"><i></i><b></b><b></b></span>' });
 }
 function onTap(p, m) { // 학생 기기는 지금까지 누른 횟수를 보내요. 새로고침해서 0부터 다시 세도 이어서 더해요
   if (G?.phase !== 'tap' || m.n !== stepNo || !Number.isFinite(m.c) || m.c < 0) return;
   if (m.c < p.tapNow) p.tapOld += p.tapNow;
-  p.tapNow = m.c; const c = Math.min(p.tapOld + m.c, (Date.now() - G.t0) / 1000 * 14 + 4); if (!(c > (p.taps || 0))) return;
+  p.tapNow = m.c; const c = Math.min(p.tapOld + m.c, (Date.now() - G.t0) / 1000 * RATE[level] + 2); if (!(c > (p.taps || 0))) return;
   p.taps = c; const kids = new Set([...here(), ...players.filter(x => x.taps)]).size; // 한 명이 너무 많이 채우지는 못해요
-  G.power = Math.min(1, players.reduce((a, x) => a + Math.min(x.taps || 0, G.need * 1.5), 0) / (G.need * kids));
+  const was = G.power, step = k => Math.min(3, Math.floor(k * 3) + 1);
+  G.power = Math.min(1, players.reduce((a, x) => a + (x.taps || 0), 0) / (G.need * kids));
+  if (G.power - G.told >= .05 || G.power >= 1) { G.told = G.power; players.forEach(x => { if (x.conn?.open) x.conn.send({ t: 'power', k: G.told }); }); } // 학생 화면의 망치도 같이 커져요
+  if (step(G.power) > step(was) && $('#grow')) $('#grow').textContent = ['', '', '2단계! 더 크게!', '3단계! 조금만 더!'][step(G.power)];
   Monster.power(G.power, Date.now() - (G.beep || 0) > 90 && (G.beep = Date.now()));
   $('.gauge i')?.style.setProperty('--k', G.power);
   if (G.power >= 1) slam();

@@ -4,6 +4,10 @@ let code = (new URLSearchParams(location.search).get('c') || '').replace(/\D/g, 
 let conn, lastPong = 0, retryT, timeT, tries = 0, why = '', color = 0, view = null, key = '';
 const send = m => { if (!conn?.open) return false; conn.send(m); return true; };
 const show = (html, cls = '') => { app.className = cls; app.innerHTML = html; };
+// 왼쪽은 문제, 오른쪽은 누르는 곳. 작은 점은 내 색이에요
+const two = (l, r, cls = '', over = '') => show(`<section class="l">${l}</section><section class="r">${r}</section>${over}`, cls);
+const label = t => `<p class="g"><i class="me"></i>${esc(t)}</p>`;
+const tell = (h, p, more = '') => two(`<h1>${h}</h1>`, `<p class="g">${p}</p>${more}`);
 const ID = (() => {
   let i = sessionStorage.getItem('monster.id');
   if (!i) { i = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('monster.id', i); }
@@ -62,17 +66,18 @@ const WHY = { // 왜 못 들어가는지. 계속 다시 해 보면서 보여 줘
 function offline() {
   if (view) return document.body.classList.add('off'); // 놀이 중에는 화면을 그대로 두고 알려만 줘요
   const [a, b2] = tries && WHY[why] || ['방을 찾고 있어요', '잠깐만 기다려 주세요.'];
-  show(`<div class="mid"><h1>${a}</h1><p>${b2}</p>${tries ? `<p>지금 찾는 방 번호 <b class="num">${code}</b></p>` : ''}${tries ? '<button class="btn">방 번호 다시 쓰기</button>' : ''}</div>`);
+  tell(a, b2, (tries ? `<p class="sub">지금 찾는 방 번호 <b class="num">${code}</b></p><button class="btn">방 번호 다시 쓰기</button>` : ''));
   const b = $('.btn'); if (b) b.onclick = () => { leave(); askCode(); };
 }
 function askCode() {
-  show('<form class="mid"><h1 class="logo">한글 파괴 몬스터</h1><label for="c">큰 화면에 있는 방 번호를 써요</label><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></form><div class="cup" aria-hidden="true">' + PENCILS.map((_, i) => pencil(i)).join('') + '</div>', 'door');
+  two('<h1 class="logo">한글 파괴<br> 몬스터</h1>', '<form><label class="g" for="c">큰 화면에 있는 방 번호를 써요</label><div class="write"><input id="c" inputmode="numeric" maxlength="6" autocomplete="off"><button class="btn" disabled>들어가기</button></div></form>', 'door');
   const i = $('#c'); i.oninput = () => { i.value = i.value.replace(/\D/g, ''); $('.btn').disabled = i.value.length !== 6; };
   $('form').onsubmit = e => { e.preventDefault(); if (i.value.length !== 6) return; code = i.value; history.replaceState(null, '', '?c=' + code); tries = 0; offline(); connect(); };
 }
 function onMsg(m) {
-  if (m.t === 'full') { leave(); show('<div class="mid"><h1>자리가 꽉 찼어요</h1><p>이 방에는 40명까지 들어올 수 있어요.</p></div>'); }
-  else if (m.t === 'me') { color = PENCILS[m.color] ? +m.color : 0; document.body.dataset.c = color; document.body.style.setProperty('--bg', FIELDS[color]); $('meta[name=theme-color]').content = FIELDS[color]; }
+  if (m.t === 'full') { leave(); tell('자리가 꽉 찼어요', '이 방에는 40명까지 들어올 수 있어요.'); }
+  else if (m.t === 'me') { color = PENCILS[m.color] ? +m.color : 0; document.body.style.setProperty('--c', PENCILS[color]); }
+  else if (m.t === 'power') grow(m.k);
   else if (m.t === 'view') draw(m.view);
 }
 
@@ -98,7 +103,7 @@ function timer(v) {
   f(); timeT = setInterval(f, 250);
 }
 // 내 연필이 화면 아래에 꽂혀 있는 화면. 장전하면 올라오고, 선생님이 공격하면 위로 날아가요
-const bay = (a, b, cls = '', more = '') => { timer({}); show(`<h1>${esc(a)}</h1><p id="sub">${esc(b)}</p>${more}${pencil(color, 'mine')}`, 'bay ' + cls); };
+const bay = (a, b, cls = '', more = '') => { timer({}); two(`${label('내 연필')}<h1>${esc(a)}</h1><p class="sub" id="sub">${esc(b)}</p>`, `<svg class="arrow" viewBox="0 0 40 60" aria-hidden="true"><path d="M5 26 20 9l15 17M5 50l15-17 15 17"/></svg>${pencil(color, 'mine')}`, 'bay ' + cls, more); };
 const rest = (a, b = '') => bay(a, b);
 let armed = false, loadedN = 0; // armed: 맞혀서 이번 공격에 내 연필이 날아가요
 const READY = ['장전 완료!', '선생님이 공격하면 날아가요'];
@@ -107,7 +112,7 @@ function done(s, n) {
   if (!s) return bay('다음 말에서 또 도전해요', '바른 말은 큰 화면에서 같이 봐요');
   if (loadedN === n) return bay(...READY, 'loaded');
   // 답은 이미 보냈어요. 장전은 기다리는 동안 하는 손놀이라서 안 해도 공격에 들어가요
-  bay(s === 1 ? '정답!' : '고쳤어요!', '연필을 위로 밀어서 장전해요', 'ready', '<button class="pull" id="pull" aria-label="연필 장전하기"><svg viewBox="0 0 40 60" aria-hidden="true"><path d="M5 26 20 9l15 17M5 50l15-17 15 17"/></svg></button>');
+  bay(s === 1 ? '정답!' : '고쳤어요!', '연필을 위로 밀어서 장전해요', 'ready', '<button class="pull" id="pull" aria-label="연필 장전하기"></button>');
   const b = $('#pull'), p = $('.mine'); let y0 = null, d = 0;
   const move = v => { d = v; p.style.setProperty('--d', d + 'px'); };
   const lock = () => {
@@ -120,18 +125,16 @@ function done(s, n) {
   b.onclick = e => { if (!e.detail) lock(); }; // 키보드나 화면 읽기 기능으로 누를 때
 }
 const fire = t => { bay('발사!', t, 'loaded'); void app.offsetWidth; app.classList.add('fire'); navigator.vibrate?.(80); };
-const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove('pop', 'tip'); void n.offsetWidth; n.classList.add('pop'); };
+const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); };
 
-// 짧은 문장은 아주 크게, 긴 문장도 어절이 잘리지 않게
-const sizes = s => `style="--f:${s.length <= 11 ? 3.5 : s.length <= 16 ? 3 : 2.5}rem;--w:${Math.max(...s.split(' ').map(w => w.length))}"`;
-
-// 보기는 되도록 한 줄에. 문장처럼 긴 보기는 두 줄로 써요
-const opts = a => { const n = Math.max(...a.map(t => t.length)); return `<div class="opts${n > 9 ? ' long' : a.length === 2 || n <= 4 ? ' side' : ''}" style="--n:${n};--c:${a.length}">${a.map(t => `<button class="opt">${esc(t)}</button>`).join('')}</div>`; };
+const longest = a => Math.max(...a.map(t => t.length));
+// 문장 글자 크기는 가장 긴 어절에 맞춰요
+const sent = (s, html) => `<p class="sent" style="--w:${longest(s.split(' '))}">${html}</p>`;
+// 누르는 칸. 다섯 개부터는 두 줄로, 문장처럼 긴 것은 작은 글자로
+const opts = a => { const n = longest(a); return `<div class="opts${a.length > 4 ? ' many' : ''}${n > 11 ? ' long' : ''}" style="--n:${n};--rows:${Math.ceil(a.length / (a.length > 4 ? 2 : 1))}">${a.map(t => `<button class="opt">${esc(t)}</button>`).join('')}</div>`; };
+const NOTE = '<p id="note" role="status"></p>';
 
 /* ---------- 문제 ---------- */
-// 지금 할 일이 몇 번째인지. 찾기, 고치기 두 단계일 때만 보여요
-const steps = n => `<ol class="steps" aria-label="할 일"><li class="${n === 1 ? 'now' : 'ok'}">찾기</li><li class="${n === 2 ? 'now' : ''}">고치기</li></ol>`;
-const TIP = '<p id="note" class="tip" role="status">한 번 틀려도 다시 할 수 있어요</p>';
 function question(v) {
   const q = byId(v.id); if (!q) return rest('화면을 새로 고쳐 주세요', '새 문제가 들어왔어요');
   const L = +q.id[0], ws = words(q.s, q.w);
@@ -142,10 +145,10 @@ function question(v) {
   const fin = s => { if (!live()) return; if (!send({ t: 'ans', n: v.n, s })) { key = ''; return; } key = ''; done(s, v.n); };
   const right = () => setTimeout(() => fin(!miss ? 1 : L === 1 ? .4 : .6), 450);
   const wrong = () => { miss++; if (miss >= 2) setTimeout(() => fin(0), 600); else note('아직 아니에요. 한 번 더!\n' + q.hint); };
-  const size = sizes(q.s), sentence = () => ws.map((w, i) => `<span class="w${spot.includes(i) ? ' hit' : ''}">${esc(w.t)}</span>`).join(' ');
+  const left = () => label('문제') + sent(q.s, ws.map((w, i) => `<span class="${spot.includes(i) ? 'hit' : ''}">${esc(w.t)}</span>`).join(' '));
 
   function choose() {
-    show(`${L === 1 ? '' : steps(2)}<p class="ask">${found ? '찾았어요! 밑줄 친 말을' : '밑줄 친 말이 틀렸어요.'} ${found ? '바르게 고친 것을' : '바른 말을'} 골라요</p><p class="sent" ${size}>${sentence()}</p>${TIP}${opts(shuffle([q.r, ...q.o]))}`, 'q fixing');
+    two(left(), `<p class="g">${found ? '찾았어요! 바르게 고친 말을 골라요' : '노란 말이 틀렸어요. 바른 말을 골라요'}</p>${opts(shuffle([q.r, ...q.o]))}${NOTE}`);
     if (miss) note(q.hint);
     const all = $$('.opt'), stop = () => all.forEach(x => x.disabled = true);
     all.forEach(b => b.onclick = () => {
@@ -154,7 +157,7 @@ function question(v) {
     });
   }
   function write(alt) { // alt: 다른 곳을 고쳐도 맞는 경우 [고칠 말, [정답들]]
-    show(`${steps(2)}<p class="ask">${found ? '찾았어요! 밑줄 친 말을' : '밑줄 친 말이 틀렸어요.'} 바르게 고쳐 써요</p><p class="sent" ${size}>${sentence()}</p><form class="write"><input id="t" aria-label="바르게 고친 말" placeholder="고친 말만 써요" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"><button class="btn">고치기</button></form><p id="note" role="status"></p>`, 'q typing');
+    two(left(), `<p class="g">${found ? '찾았어요! ' : ''}노란 말을 바르게 고쳐 써요</p><form class="write"><input id="t" aria-label="바르게 고친 말" placeholder="고친 말만 써요" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"><button class="btn">고치기</button></form>${NOTE}`, 'typing');
     if (miss) note(q.hint);
     const t = $('#t'), btn = $('.btn'); t.focus();
     $('form').onsubmit = e => {
@@ -169,8 +172,8 @@ function question(v) {
   const fix = alt => live() && (L === 2 ? choose() : write(alt));
 
   if (L === 1) return choose();
-  show(`${steps(1)}<p class="ask">${q.w.length > 1 ? `틀린 말이 ${q.w.length}곳 있어요. 한 곳만 찾아 눌러요` : '이 문장에 틀린 말이 하나 있어요. 찾아서 눌러요'}</p><p class="sent pick" ${size}>${ws.map((w, i) => `<button class="w" data-i="${i}">${esc(w.t)}</button>`).join('')}</p>${TIP}`, 'q');
-  const bs = $$('.sent button');
+  two(label('문제') + sent(q.s, esc(q.s)), `<p class="g">${q.w.length > 1 ? `틀린 말 ${q.w.length}곳 중에 한 곳만 눌러요` : '틀린 말을 찾아 눌러요'}</p>${opts(ws.map(w => w.t))}${NOTE}`);
+  const bs = $$('.opt');
   bs.forEach((b, i) => b.onclick = () => {
     const alt = q.alt?.find(([w]) => ws[i].t.includes(w));
     if (ws[i].hit || alt) {
@@ -179,34 +182,40 @@ function question(v) {
       return setTimeout(() => fix(ws[i].hit ? null : alt), 300);
     }
     b.disabled = true; b.classList.add('no');
-    if (!miss) { miss = 1; note('여기는 맞는 말이에요. 다른 곳을 눌러요\n' + q.hint); } // 곳을 못 찾아도 고칠 기회는 남아요
+    if (!miss) { miss = 1; note(`'${ws[i].t.replace(/[.,!?]+$/, '')}' 이 말은 맞아요.\n${q.hint}`); } // 곳을 못 찾아도 고칠 기회는 남아요
     else { bs.forEach((x, j) => { x.disabled = true; if (ws[j].hit) x.classList.add('hit'); }); note('틀린 말은 여기예요. 이제 고쳐 봐요'); setTimeout(() => fix(), 1500); }
   });
 }
 
 /* ---------- 필살기 ---------- */
 function pick(v) {
-  show(`<p class="ask">${v.full ? '이 바른 말을 어떻게 망가뜨려서 쏠까요?' : '선생님이 못 고칠 것 같은 문장을 골라요'}</p>${v.full ? `<p class="sent" ${sizes(v.full + "      ")}>${esc(v.full)}</p>` : ''}${opts(v.cands.map(c => c.s))}`, 'q');
+  two(label('필살기') + (v.full ? sent(v.full, esc(v.full)) : '<h1>선생님을<br>맞혀 봐요</h1>') + '<p class="sub end">가장 많이 고른 말이 날아가요.</p>', `<p class="g">${v.full ? '이 말을 어떻게 망가뜨려서 쏠까요?' : '선생님이 헷갈릴 말을 골라요'}</p>${opts(v.cands.map(c => c.s))}`);
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'pick', n: v.n, i })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
 function judge(v) {
-  show(`<p class="ask">색칠한 곳이 선생님이 고친 말이에요. 맞았을까요?</p><p class="sent" ${sizes(v.s)}>${esc(v.s).replace(esc(v.w), `<mark>${esc(v.w)}</mark>`)}</p>${opts(['맞았어요', '틀렸어요'])}`, 'q');
+  two(label('선생님이 고친 말') + sent(v.s, esc(v.s).replace(esc(v.w), `<mark>${esc(v.w)}</mark>`)), `<p class="g">노란 말, 바르게 고쳤을까요?</p>${opts(['맞았어요', '틀렸어요'])}`);
   $$('.opt').forEach((b, i) => b.onclick = () => { if (send({ t: 'judge', n: v.n, ok: i === 0 })) { key = ''; rest('골랐어요', '큰 화면을 봐요'); } });
 }
 
 /* ---------- 뿅망치: 마구 누르기 ---------- */
-let tapN = 0, tapC = 0, tapT;
+let tapN = 0, tapC = 0, tapT, big = 0;
+// 반 전체가 키운 만큼. 선생님 화면이 알려 줘요
+function grow(k) {
+  big = k; const now = Math.min(3, Math.floor(k * 3) + 1), t = $('#stage3'); if (!t) return;
+  $$('.bar i').forEach((b, i) => b.style.setProperty('--k', Math.max(0, Math.min(1, k * 3 - i))));
+  app.style.setProperty('--s2', .55 + k * .45); t.textContent = now;
+}
 function tapping(v) {
-  if (tapN !== v.n) { tapN = v.n; tapC = 0; }
-  show('<button class="smash" id="tap"><b>마구 눌러요!</b><img src="img/hammer.webp" alt=""><i aria-hidden="true"></i></button>', 'tapping');
-  const b = $('#tap'), i = $('i', b), up = () => { b.style.setProperty('--s', Math.min(1.5, .8 + tapC * .02)); i.textContent = tapC || ''; };
-  const hit = () => { if (view !== v) return; tapC++; up(); b.classList.toggle('a'); b.classList.toggle('b', !b.classList.contains('a')); navigator.vibrate?.(12); };
+  if (tapN !== v.n) { tapN = v.n; tapC = 0; big = 0; }
+  const end = Date.now() + (v.ms || 0), left = () => Math.max(0, Math.ceil((end - Date.now()) / 1000));
+  two(`${label('뿅망치')}<h1>망치를<br>두드려요</h1><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><p class="sub end" aria-live="off">지금 <span id="stage3">1</span>단계, <span id="secs">${left()}</span>초 남았어요</p>`, '<img class="ham" src="img/hammer.webp" alt="">', 'tapping', '<button class="pull" id="tap" aria-label="망치 두드리기"></button>');
+  const b = $('#tap'), hit = () => { if (view !== v) return; tapC++; app.classList.toggle('a', tapC % 2); app.classList.toggle('b', !(tapC % 2)); navigator.vibrate?.(12); };
   b.onpointerdown = e => { e.preventDefault(); hit(); }; // 여러 손가락으로 눌러도 다 세요
   b.onkeydown = e => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hit(); } };
-  up(); clearInterval(tapT); let sent = 0;
-  tapT = setInterval(() => { if (view !== v) return clearInterval(tapT); if (tapC !== sent && send({ t: 'tap', n: v.n, c: tapC })) sent = tapC; }, conn?.relay ? 350 : 150);
+  grow(big); clearInterval(tapT); let sent = 0;
+  tapT = setInterval(() => { if (view !== v) return clearInterval(tapT); $('#secs').textContent = left(); if (tapC !== sent && send({ t: 'tap', n: v.n, c: tapC })) sent = tapC; }, conn?.relay ? 350 : 150);
 }
-const gift = ch => { timer({}); show(`<div class="mid"><p>내가 떼어 낸 글자</p><div class="gift" aria-hidden="true">${esc(ch)}</div><h1>물리쳤어요!</h1><p>참 잘했어요</p></div>`); };
+const gift = ch => { timer({}); two(`${label('내가 떼어 낸 글자')}<h1>물리쳤어요!</h1><p class="sub">참 잘했어요</p>`, `<div class="gift">${esc(ch)}</div>`, 'prize'); };
 
 addEventListener('pagehide', leave);
 addEventListener('pageshow', e => { if (e.persisted && code.length === 6) connect(); });
