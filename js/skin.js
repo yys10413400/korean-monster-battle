@@ -5,7 +5,7 @@ const SKIN = {
   hand: [.2, .12],                            // 빼앗은 말이 들어가는 손
   spot: {}, stealAt: [290, 560],
   hold: { smug: [['ㄱ', .18, .11], ['ㅁ', .27, .16]], worn: [['ㅎ', .58, .39]], panic: [] },
-  word: { mid: '와르르!', steal: '내 것이다!' },
+  word: { tap: '쓱', mid: '와르르!', last: '촤악!', steal: '내 것이다!' },
   dust: ['#8b4a26', '#c98a4b', '#e39a3c', '#3b3560'],
   chars: [...'ㄱㅋㅎㅆㅍㄲㅔㅐ됐않ㅊㅃㄹㅅㅈㅁ'],
   piece(x, ch, i) { // 나무 활자 한 개
@@ -14,5 +14,5 @@ const SKIN = {
     x.strokeStyle = dark ? 'rgba(255,190,130,.25)' : 'rgba(255,226,180,.4)'; x.lineWidth = 6; x.beginPath(); x.roundRect(48, 42, 160, 154, 20); x.stroke();
     x.font = `142px 'Black Han Sans','Malgun Gothic',sans-serif`; x.fillStyle = 'rgba(40,16,6,.55)'; x.fillText(ch, 128, 131); x.fillStyle = dark ? '#f3ae5c' : '#ffe2b0'; x.fillText(ch, 128, 123);
   },
-  dartArt: i => `img/pen-${i}.webp`, dartSize: [450, 45], dartFlip: true, // 연필
+  way: 'ink', dartSize: [430, 164], flash: '#fff', // 먹물 큰 붓. 그림은 img/shot-색번호
 };
