@@ -65,6 +65,7 @@ mark { color: inherit; background: #ffe08a; } .student .sent mark { color: var(-
 .chg s { color: var(--dim); text-decoration-color: var(--red); text-decoration-thickness: .07em; }
 .chg b { font-weight: 900; color: var(--blue); }
 .hint { font-size: 3cqw; line-height: 1.4; }
+.do { list-style: none; padding: 0; font-size: 3cqw; line-height: 1.45; font-weight: 900; counter-reset: d; } .do li { counter-increment: d; } .do li::before { content: counter(d); display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; margin-right: .5em; background: var(--ink); color: #fff; font-size: .8em; }
 #low { position: absolute; left: 4cqw; bottom: 3.6cqw; width: 56cqw; }
 #clock { width: 38cqw; display: flex; align-items: center; gap: 1.2cqw; margin-bottom: .8cqw; }
 #clock[hidden] { display: none; }
@@ -78,7 +79,7 @@ mark { color: inherit; background: #ffe08a; } .student .sent mark { color: var(-
 .row { display: flex; align-items: center; gap: 1.4cqw; }
 #act .go { padding: .9cqw 2.6cqw; font-size: 2.5cqw; min-width: 17cqw; }
 #act .go.hot { box-shadow: 0 0 0 .3cqw var(--paper), 0 0 0 .8cqw var(--ink); }
-#more { white-space: nowrap; } #more .text { font-size: 1.9cqw; padding: .8cqw; }
+#more, #skip { white-space: nowrap; } #skip, #more .text { font-size: 1.9cqw; padding: .8cqw; }
 #left { position: absolute; left: 3cqw; top: 2.2cqw; font-weight: 900; font-size: 3.1cqw; opacity: 0; }
 #left b { font-size: 1.7em; margin-left: .2em; font-variant-numeric: tabular-nums; }
 .gauge { display: block; width: 52cqw; height: 2.4cqw; margin: 1.1cqw auto 0; background: var(--ink); padding: .4cqw; }
@@ -102,7 +103,7 @@ dialog::backdrop { background: rgb(10 10 12 / .6); }
 dialog .go { padding: .7em 1.4em; }
 .bigqr { text-align: center; } .bigqr .qr { width: min(62vh, 80vw); margin: auto; } .bigqr .code { font-size: 4rem; margin: .2em 0 .3em; }
 .howto[open] { width: min(94vw, 150vh); container-type: inline-size; padding: 0; }
-.howto > div { padding: 3cqw 3.4cqw; } .howto h2 { font: 400 4.6cqw/1.1 var(--logo); }
+.howto > div { padding: 2cqw 3.4cqw; } .howto h2 { font: 400 4.6cqw/1.1 var(--logo); }
 .howto ol { list-style: none; padding: 0; margin: 2cqw 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.8cqw; }
 .howto .pic { height: 13cqw; display: flex; align-items: flex-end; justify-content: center; gap: .9cqw; overflow: hidden; border-bottom: .4cqw solid var(--ink); }
 .howto .pic img:not(.pencil) { width: 100%; height: 100%; object-fit: cover; } .howto .pic img[src*=hammer] { object-fit: contain; } .howto .pencil { width: 1.5cqw; height: 12cqw; object-fit: cover; object-position: top; }
@@ -167,6 +168,14 @@ dialog .go { padding: .7em 1.4em; }
 .student .mid input { width: 8em; font-size: 2rem; letter-spacing: .1em; }
 input.ok { color: var(--blue) !important; } input.no { text-decoration: line-through; }
 .student .btn { background: var(--ink); color: #fff; padding: .85rem 1.6rem; font-size: 1.5rem; min-height: 4rem; } .student .btn:disabled { background: #6b6862; }
+/* 할 일: 찾기, 고치기 */
+.steps { list-style: none; padding: 0; display: flex; justify-content: center; gap: .5rem; margin-bottom: .5rem; counter-reset: s; }
+.steps li { counter-increment: s; font-size: 1.15rem; font-weight: 900; line-height: 1; padding: .45rem .9rem; border: 3px solid currentColor; opacity: .8; } .steps li::before { content: counter(s) ' '; } .steps .ok::before { content: '✓ '; }
+.steps .now { background: #fff; color: var(--ink); border-color: #fff; opacity: 1; } .student[data-c="2"] .steps .now { background: var(--ink); color: #fff; border-color: var(--ink); }
+#note { white-space: pre-line; } #note.tip { background: none; color: inherit; }
+.student input::placeholder { color: #77736c; font-size: .75em; }
+@media (orientation: landscape) { .typing .steps { display: none; } }
+@media (orientation: portrait), (max-height: 700px) { .fixing .steps { display: none; } } /* 자리가 모자라면 안내 글만 */
 /* 뿅망치: 화면 전체가 단추 */
 #app.tapping { padding: 0; max-width: none; }
 .smash { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border: 0; padding: 5vh 1rem 6vh; color: #fff; background: linear-gradient(var(--bg) 40%, var(--ink) 40%); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
