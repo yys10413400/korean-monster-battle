@@ -4,7 +4,7 @@ const W = 1600, H = 900, TAU = 6.2832, GROUND = .822, FACES = ['smug', 'hit', 'p
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k;
 const out = k => 1 - (1 - k) ** 3, back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2, F = n => n / 60; // 격투 게임처럼 60분의 1초를 한 칸으로 세요
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = (...a) => Sound.fx(...a), stage = $('#stage');
-const FONT = "'Black Han Sans','Malgun Gothic',sans-serif", TEXT = "'Noto Sans KR','Malgun Gothic',sans-serif", RED = '#e5310f', INK = '#0a0a0c', COBALT = '#1f5bff', PAPER = '#f6eee2';
+const FONT = "'Black Han Sans','Malgun Gothic',sans-serif", TEXT = "'Noto Sans KR','Malgun Gothic',sans-serif", RED = '#e5310f', INK = '#0a0a0c', COBALT = '#1f5bff', PAPER = '#f6eee2', NIGHT = '#1F262F', SLATE = '#A3AEBA';
 const bg = $('#back').getContext('2d'), fx = $('#front').getContext('2d'), IMG = {};
 
 /* ---------- 시간: 멈춤과 느린 화면은 모두 여기서 ---------- */
@@ -64,8 +64,10 @@ function drawLetters() {
 }
 
 /* ---------- 보스의 몸과 표정 ---------- */
-// 장면마다 보스가 서는 자리 [가로, 바닥, 크기]. 글을 읽을 때는 작게 옆으로, 때릴 때는 크게 가운데로
-const SPOT = { lobby: [440, 872, 780], ask: [1250, 872, 670], hit: [900, 852, 1180], ans: [1290, 872, 600], tap: [860, 872, 940], cheer: [800, 884, 880], fin: [400, 872, 640] };
+// 장면마다 보스가 서는 자리 [가로, 바닥, 크기]. 문제를 풀 때는 화면 밖에 있다가, 때릴 때 크게 가운데로 나와요
+const SPOT = { lobby: [440, 872, 780], ask: [2150, 872, 670], hit: [900, 852, 1180], ans: [2150, 872, 600], tap: [860, 872, 940], cheer: [800, 884, 880], fin: [400, 872, 640] };
+// 글을 읽는 어두운 밤 자리 [왼쪽, 아래]. 보스가 나오는 곳은 밝은 회청색으로 남겨서 검은 몸이 잘 보여요
+const DARK = { lobby: [872, H], fin: [720, H], tap: [0, 208] }; let night = DARK.lobby;
 let mode = 'lobby', quiet = 1, talkEnd = 0;
 const B = { x: 440, y: 872, size: 780, grow: 1, s: 1, v: 0, to: 1, k: 210, c: 9, lean: 0, lv: 0, push: 0, pv: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, flash: 0 };
 let face = 'smug', faceEnd = 0, dents = [];
@@ -115,7 +117,7 @@ function hitAt(o, done) {
 /* ---------- 장면 ---------- */
 let burst = null, dark = 0, ham = null, baby = null, gulp = null, prize = null;
 function scene(m) {
-  mode = m; stage.dataset.m = m; prize = null; // 공격할 때만 먹물과 연필이 보여요
+  mode = m; stage.dataset.m = m; prize = null; if (m !== 'hit') night = DARK[m] || [0, H]; // 공격할 때만 먹물과 연필이 보여요
   if (m !== 'hit') { loose = []; pens = []; drops = []; blots = []; words = []; dark = 0; } if (m === 'ask') sx.clearRect(0, 0, W, H);
   if (m !== 'tap' && m !== 'hit') ham = null;
 }
@@ -217,8 +219,8 @@ function body2() {
 }
 function draw() {
   // 뒤: 종이, 얼룩, 붓자국
-  flatT(bg); bg.fillStyle = PAPER; bg.fillRect(0, 0, W, H); world(bg); bg.drawImage(IMG.paper, -20, -11, W + 40, H + 22); bg.drawImage(stain, 0, 0);
-  bg.globalAlpha = quiet * .95; flatT(bg); bg.fillStyle = '#faf5ec'; bg.fillRect(0, 0, W, H); bg.globalAlpha = 1; // 글을 읽을 때는 얼룩과 붓자국을 덮어요
+  flatT(bg); bg.fillStyle = SLATE; bg.fillRect(0, 0, W, H); world(bg); bg.drawImage(IMG.paper, -20, -11, W + 40, H + 22); bg.drawImage(stain, 0, 0);
+  flatT(bg); bg.globalAlpha = quiet; bg.fillStyle = SLATE; bg.fillRect(0, 0, W, H); bg.fillStyle = NIGHT; bg.fillRect(night[0], 0, W, night[1]); bg.globalAlpha = 1; // 글을 읽을 때는 종이를 덮어요
   if (!burst) { if (dark) { bg.fillStyle = 'rgba(10,10,12,.28)'; bg.fillRect(0, 0, W, H); }
   } else { // 맞는 순간: 배경이 통째로 붓자국으로
     flatT(bg); bg.fillStyle = burst.red ? RED : '#fff'; bg.fillRect(0, 0, W, H); const f = calm ? 0 : (burst.t * 12 | 0) % 3, z = 1.12 + out(clamp(burst.t / .18, 0, 1)) * .18; bg.save(); bg.translate(burst.x + cam.x, burst.y + cam.y); bg.scale(f === 1 ? -z : z, f === 2 ? -z : z); bg.drawImage(IMG.burst, -W * .85, -H * .95, W * 1.7, H * 1.9); bg.rotate(.35); bg.scale(-.72, -.8); bg.drawImage(IMG.burst, -W * .85, -H * .95, W * 1.7, H * 1.9); bg.restore();
@@ -230,7 +232,7 @@ function draw() {
   for (const l of loose) { if (l.t < 0) continue; const [cx, cy] = cell[l.ch], k = 1 - clamp((l.t - 1.1) / .4, 0, 1); fx.save(); fx.translate(l.x, l.y); fx.rotate(l.a); fx.globalAlpha = k; fx.drawImage(atlas, cx, cy, 256, 256, -l.size / 2, -l.size / 2, l.size, l.size); fx.restore(); }
   pens.forEach(pencil);
   for (const d of drops) { const sp = Math.hypot(d.vx, d.vy), k = 1 - (d.t / d.life) ** 3; fx.fillStyle = d.blue ? '#1746d8' : INK; fx.beginPath(); fx.arc(d.x, d.y, d.r * k, 0, TAU); const tx = d.vx / sp, ty = d.vy / sp, tl = d.r * k * (1.4 + sp / 420); fx.moveTo(d.x - ty * d.r * k * .9, d.y + tx * d.r * k * .9); fx.lineTo(d.x - tx * tl, d.y - ty * tl); fx.lineTo(d.x + ty * d.r * k * .9, d.y - tx * d.r * k * .9); fx.fill('nonzero'); }
-  if (prize) { const k = prize.k, e = k * k * (3 - 2 * k), x = lerp(prize.x, prize.X, e), y = lerp(prize.y, prize.Y, e) - Math.sin(k * Math.PI) * 120; fx.save(); fx.translate(x, y); fx.scale(prize.z, prize.z); fx.font = `900 ${prize.size}px ${TEXT}`; fx.lineJoin = 'round'; fx.lineWidth = prize.size * .14; fx.strokeStyle = '#faf5ec'; fx.strokeText(prize.txt, 0, 0); fx.fillStyle = '#1746d8'; fx.fillText(prize.txt, 0, 0); fx.restore(); }
+  if (prize) { const k = prize.k, e = k * k * (3 - 2 * k), x = lerp(prize.x, prize.X, e), y = lerp(prize.y, prize.Y, e) - Math.sin(k * Math.PI) * 120; fx.save(); fx.translate(x, y); fx.scale(prize.z, prize.z); fx.font = `900 ${prize.size}px ${TEXT}`; fx.lineJoin = 'round'; fx.lineWidth = prize.size * .14; fx.strokeStyle = NIGHT; fx.strokeText(prize.txt, 0, 0); fx.fillStyle = '#F9D684'; fx.fillText(prize.txt, 0, 0); fx.restore(); }
   if (gulp) { const k = gulp.t, [mx, my] = toScreen(.51, .5), e = k * k; const q = lerp(1, .15, e); fx.save(); fx.translate(lerp(gulp.x, mx, e), lerp(gulp.y, my, e) - Math.sin(k * Math.PI) * 60); fx.scale(q, q); fx.font = `900 150px ${TEXT}`; fx.fillStyle = RED; fx.fillText(gulp.txt, 0, 0); fx.restore(); }
   if (ham) { fx.save(); fx.translate(B.x - 640 + ham.x, B.y - 60 + ham.y); fx.rotate(ham.a + Math.PI / 2); fx.scale(ham.s, ham.s); fx.translate(0, -640); fx.scale(ham.sq, 1); fx.drawImage(IMG.hammer, -420, -60, 840, 840); fx.restore(); }
   if (baby) { const t = Math.max(0, baby.t - .9), x = baby.x - out(clamp(baby.t / .5, 0, 1)) * 230 - t * t * 520, hop = Math.abs(Math.sin(baby.t * 11)) * (t > 0 ? 46 : 14) + Math.sin(clamp(baby.t / .5, 0, 1) * Math.PI) * 100, s = 250 * back(clamp(baby.t / .3, 0, 1)), q = 1 + Math.sin(baby.t * 22) * .12; fx.save(); fx.translate(x, baby.y - hop); fx.rotate(t > 0 ? -.16 : 0); fx.scale(1 / q, q); fx.drawImage(IMG.panic, -s / 2, -s * GROUND, s, s); fx.restore(); }
@@ -247,6 +249,7 @@ const ready = (async () => {
   { const c = document.createElement('canvas'); c.width = c.height = 1254; const x = c.getContext('2d'); x.drawImage(IMG.splat, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#1746d8'; x.fillRect(0, 0, 1254, 1254); IMG.splatBlue = c; }
   glyphs(); try { if (gl) setup(); } catch (e) { console.warn(e); gl = null; } // 파일로 바로 열면 WebGL이 그림을 못 써요
   if (!gl) cv.hidden = true; else cv.addEventListener('webglcontextlost', () => { gl = null; cv.hidden = true; });
+  { const c = document.createElement('canvas'); c.width = IMG.paper.naturalWidth; c.height = IMG.paper.naturalHeight; const x = c.getContext('2d'); x.drawImage(IMG.paper, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#B4C0CC'; x.fillRect(0, 0, c.width, c.height); IMG.paper = c; } // 공격할 때 눈부시지 않게 종이를 회청색으로
   fit(); addEventListener('resize', fit); refill(); requestAnimationFrame(t => { last = t; loop(t); });
 })();
 return { ready, scene, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };

@@ -118,18 +118,25 @@ function wire() {
   if ($('#quit')) $('#quit').onclick = () => { if (G.phase === 'end' || confirm('이 판을 그만하고 처음으로 갈까요? 학생들은 그대로 남아 있어요.')) lobby(); };
   netLabel();
 }
-// 문장에서 parts가 있는 곳만 tag로 감싸요. 틀린 말은 u(빨간 밑줄), 바른 말은 b(파란 글자)
+// 문장에서 parts가 있는 곳만 tag로 감싸요. 틀린 말은 u(밑줄), 바른 말은 b(노란 글자)
 const wrap = (s, parts, tag) => parts.reduce((h, w) => h.replace(esc(w), `<${tag}>${esc(w)}</${tag}>`), esc(s));
 // 문제 q에서 틀린 말이 w일 때 [틀린 말들, 바른 말들]. 고칠 곳이 둘이면 바뀐 어절끼리 짝지어요
 const pair = (q, w = q.w) => q.r === q.full ? [w, changed(q.full, q.s).filter(x => x.hit).map(x => x.t.replace(/\.$/, ''))] : [w, [q.r]];
-const FS = s => s.length <= 8 ? 13.5 : s.length <= 10 ? 11 : s.length <= 11 ? 9.2 : 8; // 교실 뒤에서도 읽히는 크기 (화면 너비의 %)
+// 글자를 자리에 꽉 차게. max에서 시작해 높이 h(화면 너비의 %)에 들어갈 때까지 줄여요
+function fitText(el, max, h) {
+  const k = $('#stage').clientWidth / 100, t = el.firstElementChild; let f = max;
+  do { el.style.fontSize = f + 'cqw'; f -= .2; } while (f > 3 && (t.offsetHeight > h * k || t.scrollWidth > el.clientWidth + 1));
+}
 const say = s => { Monster.talk(900 + s.length * 130); Sound.say(s); };
-// 한 장면: 위에 안내 한 줄, 가운데 큰 문장, 왼쪽 아래에 설명과 단추
-function page(m, { lead = '', text = '', html, big = true, why = '', btn, fn }) {
-  Monster.scene(m); $('#lead').textContent = lead; const t = $('#sent');
-  t.classList.toggle('plain', !big); t.style.setProperty('--fs', FS(text) + 'cqw'); t.innerHTML = `<span>${html ?? esc(text)}</span>`;
-  $('#why').innerHTML = why; next = fn || null; lock = Date.now() + 350; if (G) G.free = false;
-  $('#act').innerHTML = btn ? `<p id="cnt" role="status"></p><div class="row"><button class="go" id="go" data-t="${btn}">${btn}</button><div id="more"></div><button class="text" id="skip" hidden>그만 기다리기</button></div>` : '';
+// 한 장면: 가운데 큰 문장, 그 아래 설명, 맨 아래 한 줄에 안내와 단추. picks가 있으면 선생님이 누를 답이 나와요
+function page(m, { lead = '', text = '', html, why = '', btn, fn, picks = [] }) {
+  const v = root.dataset.v = m === 'tap' ? 'tap' : picks.length ? 'pick' : why ? 'two' : 'one', t = $('#sent');
+  Monster.scene(m); $('#msg').textContent = lead; $('#rest').textContent = `남은 글자 ${Monster.count}개`;
+  t.innerHTML = `<span>${html ?? esc(text)}</span>`; fitText(t, { tap: 4.6, one: 10, two: 8.2, pick: 8.2 }[v], { tap: 10.4, one: 39, two: 24, pick: 24 }[v]);
+  $('#why').innerHTML = why; $('#picks').innerHTML = picks.map(x => `<button>${esc(x)}</button>`).join('');
+  const wide = Math.max(...picks.map(x => x.length)); $('#picks').style.fontSize = Math.max(2.4, Math.min(4.3, (91 / picks.length - 4) / wide * (wide > 8 ? 1.45 : 1))) + 'cqw';
+  next = fn || null; lock = Date.now() + 350; if (G) G.free = false;
+  $('#act').innerHTML = btn ? `<p id="cnt" role="status"></p><div id="more"></div><button class="text" id="skip" hidden>그만 기다리기</button><button class="go" id="go" data-t="${btn}">${btn}</button>` : '';
   if (btn) { $('#go').onclick = go; $('#skip').onclick = skipWait; } roster();
 }
 function go() { if (!next || Date.now() < lock || $('#go')?.disabled) return; const f = next; next = null; f(); }
@@ -151,7 +158,7 @@ function roster() {
   const b = $('#go'), skip = $('#skip'), gate = ok => { b.disabled = !ok; b.textContent = ok ? b.dataset.t : '기다리는 중'; b.classList.toggle('hot', ok && G.open); };
   if (!G.open) { c.textContent = ''; skip.hidden = true; return gate(true); }
   const done = players.filter(p => p.ans != null), all = new Set([...now, ...done]).size;
-  c.textContent = `${all}명 중 ${done.length}명 ${G.phase === 'ask' ? '준비' : '고름'}`;
+  c.textContent = `${all}명 중 ${done.length}명`;
   // 모두 고르거나 시간이 끝나야 선생님 단추가 열려요. 몇 명만 남았으면 그만 기다릴 수 있어요
   const ok = G.free || all > 0 && done.length >= all; gate(ok); skip.hidden = ok || !done.length || done.length < all * .8;
 }
@@ -215,7 +222,7 @@ function howTo() {
     [pic('hammer'), '뿅망치', `${TAP_SEC}초 동안 화면을 마구 눌러 망치를 키워요. 다 키우면 이겨요.`]];
   dlg.className = 'howto';
   dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
-    <ul class="tip"><li>선생님은 빨간 단추나 Enter 키로 넘어가요. 학생들이 모두 고르거나 시간이 끝나면 열려요.</li><li>필살기에서는 선생님이 ${FIX_SEC}초 안에 답을 눌러요. 일부러 틀려서 학생들을 속여 봐도 좋아요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
+    <ul class="tip"><li>선생님은 노란 단추나 Enter 키로 넘어가요. 학생들이 모두 고르거나 시간이 끝나면 열려요.</li><li>필살기에서는 선생님이 ${FIX_SEC}초 안에 답을 눌러요. 일부러 틀려서 학생들을 속여 봐도 좋아요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
   $('.go', dlg).onclick = () => dlg.close(); dlg.showModal();
 }
 function pickQuestions(done) {
@@ -240,16 +247,16 @@ function start() {
   used = fresh.length <= ROUNDS ? list.map(q => q.id) : [...used, ...list.map(q => q.id)];
   G = { list, i: -1, log: [], phase: '', shot: 0, seen: list.map(q => q.id), open: false, win: false };
   Monster.reset(START);
-  root.innerHTML = `<p id="prog"></p><p id="lead"></p><p id="sent"></p><section id="why"></section><div id="low"><div id="clock" hidden><span></span><b></b></div><div id="act"></div></div><p id="left" aria-hidden="true">남은 글자<b id="num"></b></p>${tools()}`;
+  root.innerHTML = `<p id="prog"></p><p id="rest"></p><p id="sent"></p><section id="why"></section><div id="picks"></div><div id="low"><p id="msg" role="status"></p><div id="clock" hidden><span></span><b></b></div><div id="act"></div></div><p id="left" aria-hidden="true">남은 글자<b id="num"></b></p>${tools()}`;
   wire(); ask();
 }
 const bar = t => { $('#prog').textContent = t; };
 function ask() {
   G.i++; stepNo++; const q = G.q = G.list[G.i]; G.phase = 'ask';
-  bar(`${G.i + 1}번째 말 / 모두 ${G.list.length}개`); openAsk(LEVELS[level].sec); say(q.s);
+  bar(`${G.i + 1}번째 말, 모두 ${G.list.length}개`); openAsk(LEVELS[level].sec); say(q.s);
 }
-// 학생들이 내 화면에서 할 일
-const todo = () => level === 1 ? '<p class="hint">내 화면에서 두 말 중 바른 말을 골라요.</p>' : `<ol class="do"><li>틀린 말을 찾아 눌러요</li><li>${level === 2 ? '바른 말을 골라요' : '바른 말을 직접 써요'}</li></ol>`;
+// 학생들이 태블릿에서 할 일
+const todo = () => ({ 1: '태블릿에서 바른 말을 골라요', 2: '태블릿에서 틀린 말을 눌러 고쳐요', 3: '태블릿에서 틀린 말을 고쳐 써요' })[level];
 function openAsk(sec, more) {
   const q = G.q; G.open = true; G.free = false;
   const end = clock(sec, () => {
@@ -259,7 +266,7 @@ function openAsk(sec, more) {
   });
   const v = { v: 'q', id: q.id, n: stepNo, end };
   if (more) { G.view = v; players.forEach(p => { if (p.ans == null) { p.view = { ...v }; push(p); } }); return roster(); }
-  setAll(v); page('ask', { lead: level === 1 ? '밑줄 친 말이 틀렸어요. 바르게 고쳐요' : '틀린 말이 숨어 있어요. 찾아서 바르게 고쳐요', why: todo(), text: q.s, html: level === 1 ? wrap(q.s, q.w, 'u') : esc(q.s), btn: '공격하기', fn: strike });
+  setAll(v); page('ask', { lead: todo(), text: q.s, html: level === 1 ? wrap(q.s, q.w, 'u') : esc(q.s), btn: '공격하기', fn: strike });
   $('#more').innerHTML = '<button class="text" id="again">다시 듣기</button><button class="text" id="time">15초 더</button>';
   $('#again').onclick = () => say(q.s);
   $('#time').onclick = () => openAsk((+$('#clock b').textContent || 0) + 15, true);
@@ -289,17 +296,17 @@ function strike() {
 function reveal(q, w, o, won) {
   const [bad, good] = pair(q, w), also = q.also ? ` '${q.also.map(esc).join("', '")}'도 맞아요.` : '';
   const len = (bad + good).length;
-  page('ans', { text: q.full, html: wrap(q.full, good, 'b'), why: `<p class="chg" style="font-size:${len > 17 ? 3.4 : len > 12 ? 4 : 5}cqw"><s>${bad.map(esc).join(', ')}</s><b>${good.map(esc).join(', ')}</b></p><p class="hint">${esc(q.why)}.${also}</p>`, ...o });
+  page('ans', { text: q.full, html: wrap(q.full, good, 'b'), why: `<p class="chg" style="font-size:${len > 22 ? 3.6 : len > 14 ? 4.3 : 5.3}cqw"><s>${bad.map(esc).join(', ')}</s><b>${good.map(esc).join(', ')}</b></p><p class="hint">${esc(q.why)}.${also}</p>`, ...o });
   if (!won) return;
   const b = $$('#sent b'), y = $('#why'); b.forEach(x => x.classList.add('wait')); y.classList.add('wait');
-  Monster.give(good.join(' '), b[0], FS(q.full) * 16, () => { b.forEach(x => x.classList.remove('wait')); y.classList.remove('wait'); });
+  Monster.give(good.join(' '), b[0], parseFloat(getComputedStyle(b[0]).fontSize) * 1600 / $('#stage').clientWidth, () => { b.forEach(x => x.classList.remove('wait')); y.classList.remove('wait'); });
 }
 
 /* ---------- 필살기: 학생들이 틀린 말을 쏘고 선생님이 고쳐요 ---------- */
 function finale() {
   stepNo++; G.phase = 'intro'; G.open = false; bar('');
   setAll({ v: 'wait', msg: '이번에는 우리가 틀린 말을 쏠 차례예요' });
-  page('ask', { lead: '필살기가 나왔어요', text: '이제 선생님이 고칠 차례', why: `<p class="hint">틀린 말을 골라 선생님에게 쏘세요. 선생님이 틀렸을 때 알아채면 몬스터가 크게 맞아요.</p>`, btn: '필살기 시작', fn: shot });
+  page('ask', { lead: '필살기가 나왔어요', text: '이제 선생님이 고칠 차례', why: `<p class="hint">틀린 말을 골라 선생님에게 쏘세요.<br>선생님이 틀렸을 때 알아채면 몬스터가 크게 맞아요.</p>`, btn: '필살기 시작', fn: shot });
 }
 function shot() {
   G.shot++; stepNo++; G.phase = 'pick'; G.open = true;
@@ -308,10 +315,10 @@ function shot() {
     const q = rest.find(q => q.w.length === 1);
     G.cands = shuffle([q.w[0], ...q.o]).map(w => ({ id: q.id, w: [w], s: q.s.replace(q.w[0], w) }));
   } else G.cands = rest.slice(0, 3).map(q => ({ id: q.id, w: q.w, s: q.s }));
-  bar(`필살기 ${G.shot}번째 / 모두 ${shots()}번`);
+  bar(`필살기 ${G.shot}번째, 모두 ${shots()}번`);
   const end = clock(PICK_SEC, () => { if (G?.phase === 'pick') players.some(p => p.ans != null) ? fix() : timeUp(); });
   setAll({ v: 'pick', n: stepNo, end, cands: G.cands, full: level === 2 ? byId(G.cands[0].id).full : '' });
-  page('ask', { lead: '내 화면에서 골라요', text: level === 2 ? '어떻게 망가뜨릴까요?' : '어떤 틀린 말을 쏠까요?', why: '<p class="hint">선생님이 못 고칠 것 같은 걸로 골라요.</p>', btn: '쏘기', fn: fix });
+  page('ask', { lead: '태블릿에서 골라요', text: level === 2 ? '어떻게 망가뜨릴까요?' : '어떤 틀린 말을 쏠까요?', why: '<p class="hint">선생님이 못 고칠 것 같은 걸로 골라요.</p>', btn: '쏘기', fn: fix });
 }
 // 선생님이 큰 화면에서 답을 눌러요. 일부러 틀려서 학생들을 속여도 돼요
 function fix() {
@@ -322,15 +329,15 @@ function fix() {
   stepNo++; G.phase = 'fix'; G.open = false; G.c = c; G.q = q; G.pick = null; G.ok = false; G.seen.push(c.id);
   setAll({ v: 'wait', msg: '선생님이 고치는 중이에요. 쉿!' });
   const list = shuffle([q.r, ...(level === 1 ? q.o : level === 2 ? [q.w[0], ...q.o].filter(x => x !== c.w[0]) : q.trap)]);
-  page('ask', { lead: '선생님, 바른 말을 눌러 주세요', text: c.s, html: wrap(c.s, c.w, 'u'), why: `<div class="picks">${list.map(x => `<button>${esc(x)}</button>`).join('')}</div>` });
-  $$('.picks button').forEach((b, i) => b.onclick = () => { if (G?.phase === 'fix' && Date.now() > lock) judge(list[i]); });
+  page('ask', { lead: '선생님, 바른 말을 눌러 주세요', text: c.s, html: wrap(c.s, c.w, 'u'), picks: list });
+  $$('#picks button').forEach((b, i) => b.onclick = () => { if (G?.phase === 'fix' && Date.now() > lock) judge(list[i]); });
   say(c.s); clock(FIX_SEC, () => { if (G?.phase === 'fix') hit(); });
 }
 function judge(x) {
   const s = G.c.s.replace(G.c.w[0], x);
   stepNo++; G.phase = 'judge'; G.open = true; G.pick = x; G.ok = x === G.q.r; clock(0); Sound.hush();
   const end = clock(JUDGE_SEC, timeUp); setAll({ v: 'judge', n: stepNo, end, s, w: x });
-  page('ask', { lead: '선생님이 이렇게 고쳤어요', text: s, html: wrap(s, [x], 'mark'), why: '<p class="hint">맞았을까요, 틀렸을까요? 내 화면에서 모두 고르면 정답이 열려요.</p>', btn: '정답 보기', fn: hit }); say(s);
+  page('ask', { lead: '태블릿에서 골라요', text: s, html: wrap(s, [x], 'mark'), why: '<p class="hint">선생님이 이렇게 고쳤어요. 맞았을까요, 틀렸을까요?</p>', btn: '정답 보기', fn: hit }); say(s);
 }
 // 학생들이 맞게 알아챘는지 저마다 알려 줘요
 function tell() {
@@ -350,13 +357,13 @@ function hit() {
 /* ---------- 뿅망치: 다 같이 화면을 두드려 키워요 ---------- */
 function hammer() {
   stepNo++; G.phase = 'ready'; G.open = false; clock(0); bar('다 같이 뿅망치'); setAll({ v: 'wait', msg: '준비! 곧 화면을 마구 눌러요' });
-  page('tap', { big: false, text: '화면을 마구 눌러 뿅망치를 키워요', btn: '시작', fn: tapping });
+  page('tap', { text: '화면을 마구 눌러 뿅망치를 키워요', btn: '시작', fn: tapping });
   Monster.hammer(); say('하, 하나도 안 무섭거든?');
 }
 function tapping() {
   stepNo++; G.phase = 'tap'; G.need = taps(Monster.count); G.power = G.told = 0; players.forEach(p => { p.taps = p.tapOld = p.tapNow = 0; });
   G.t0 = Date.now(); const end = clock(TAP_SEC, slam); setAll({ v: 'tap', n: stepNo, end });
-  page('tap', { big: false, text: '1단계! 다 같이 두드려요!', html: '<span id="grow">1단계! 다 같이 두드려요!</span><span class="gauge" role="img" aria-label="뿅망치 크기"><i></i><b></b><b></b></span>' });
+  page('tap', { text: '1단계! 다 같이 두드려요!', html: '<span id="grow">1단계! 다 같이 두드려요!</span><span class="gauge" role="img" aria-label="뿅망치 크기"><i></i><b></b><b></b></span>' });
 }
 function onTap(p, m) { // 학생 기기는 지금까지 누른 횟수를 보내요. 새로고침해서 0부터 다시 세도 이어서 더해요
   if (G?.phase !== 'tap' || m.n !== stepNo || !Number.isFinite(m.c) || m.c < 0) return;
